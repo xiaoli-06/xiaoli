@@ -1,0 +1,1386 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Hello Kitty 夢幻藍白聖誕夜 ❄️🎀</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Three.js 與 OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- 引入 Google Fonts 優雅可愛繁體中文字體 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Zen+Maru+Gothic:wght@500;700;900&display=swap"
+        rel="stylesheet">
+
+    <style>
+        /* 自訂樣式與動畫 */
+        body,
+        html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Zen Maru Gothic', 'Noto Sans TC', sans-serif;
+            background: linear-gradient(180deg, #b8dcff 0%, #e6f3ff 55%, #ffffff 100%);
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            cursor: grab;
+        }
+
+        #canvas-container:active {
+            cursor: grabbing;
+        }
+
+        /* 夢幻藍白毛玻璃擬態 (Glassmorphism) */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.58);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1.5px solid rgba(255, 255, 255, 0.85);
+            box-shadow: 0 8px 32px rgba(100, 165, 230, 0.22), inset 0 0 12px rgba(255, 255, 255, 0.6);
+        }
+
+        .glass-btn {
+            background: rgba(255, 255, 255, 0.72);
+            border: 1px solid rgba(186, 224, 255, 0.9);
+            color: #2b6cb0;
+            transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 4px 12px rgba(135, 195, 255, 0.2);
+        }
+
+        .glass-btn:hover {
+            background: #ffffff;
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 6px 16px rgba(100, 175, 250, 0.35);
+            color: #1a4971;
+        }
+
+        .glass-btn:active {
+            transform: translateY(0) scale(0.97);
+        }
+
+        .glass-btn.active {
+            background: linear-gradient(135deg, #63b3ed 0%, #4299e1 100%);
+            color: #ffffff;
+            border-color: #ffffff;
+            box-shadow: 0 4px 15px rgba(66, 153, 225, 0.45);
+        }
+
+        /* 標題發光與浮動動畫 */
+        @keyframes floatSlow {
+
+            0%,
+            100% {
+                transform: translateY(0px);
+            }
+
+            50% {
+                transform: translateY(-5px);
+            }
+        }
+
+        .title-float {
+            animation: floatSlow 4s ease-in-out infinite;
+            text-shadow: 0 2px 12px rgba(255, 255, 255, 0.95), 0 4px 20px rgba(99, 179, 237, 0.45);
+        }
+
+        /* 祝福氣泡彈出動畫 */
+        @keyframes popIn {
+            0% {
+                opacity: 0;
+                transform: translate(-50%, 15px) scale(0.85);
+            }
+
+            70% {
+                opacity: 1;
+                transform: translate(-50%, -4px) scale(1.03);
+            }
+
+            100% {
+                opacity: 1;
+                transform: translate(-50%, 0) scale(1);
+            }
+        }
+
+        .speech-bubble {
+            animation: popIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* 幸運籤詩卡片動畫 */
+        @keyframes cardReveal {
+            0% {
+                opacity: 0;
+                transform: scale(0.7) rotateY(25deg);
+            }
+
+            100% {
+                opacity: 1;
+                transform: scale(1) rotateY(0deg);
+            }
+        }
+
+        .fortune-card-anim {
+            animation: cardReveal 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* 隱藏滾動條 */
+        ::-webkit-scrollbar {
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- 3D 渲染畫布容器 -->
+    <div id="canvas-container"></div>
+
+    <!-- 頂部夢幻標題與互動提示 -->
+    <header class="fixed top-0 left-0 w-full z-10 pointer-events-none pt-4 sm:pt-6 px-4 flex flex-col items-center">
+        <div
+            class="glass-panel px-5 sm:px-8 py-2.5 sm:py-3.5 rounded-full flex items-center gap-2.5 sm:gap-3 title-float">
+            <!-- 冰藍蝴蝶結 SVG 圖示 -->
+            <svg class="w-7 h-7 sm:w-9 sm:h-9 text-sky-400 drop-shadow" viewBox="0 0 64 64" fill="currentColor">
+                <path
+                    d="M32 26c-3.5 0-6.5 2.2-7.5 5.3C19.5 26.5 11 21 6 24c-4.5 2.7-4.5 13.3 0 16 5 3 13.5-2.5 18.5-7.3 1 3.1 4 5.3 7.5 5.3s6.5-2.2 7.5-5.3C44.5 37.5 53 43 58 40c4.5-2.7 4.5-13.3 0-16-5-3-13.5 2.5-18.5 7.3-1-3.1-4-5.3-7.5-5.3z" />
+                <circle cx="32" cy="32" r="6.5" fill="#ffffff" stroke="#63b3ed" stroke-width="2.5" />
+            </svg>
+            <h1 class="text-lg sm:text-2xl md:text-3xl font-black tracking-wider text-sky-800">
+                Hello Kitty 夢幻藍白聖誕夜
+            </h1>
+            <span class="text-xl sm:text-2xl">❄️</span>
+        </div>
+
+        <!-- 操作小提示膠囊 -->
+        <div id="hint-badge"
+            class="mt-2.5 bg-white/75 backdrop-blur-md text-sky-700 text-xs sm:text-sm font-medium px-4 py-1.5 rounded-full shadow-sm border border-white transition-opacity duration-500">
+            ✨ 點擊 <b>Hello Kitty</b> 領取祝福，點擊 <b>禮物盒</b> 抽取聖誕幸運籤詩！
+        </div>
+    </header>
+
+    <!-- Hello Kitty 互動祝福氣泡 (預設隱藏) -->
+    <div id="kitty-speech-container"
+        class="fixed top-28 sm:top-32 left-1/2 -translate-x-1/2 z-20 hidden pointer-events-none w-[90%] max-w-md">
+        <div
+            class="glass-panel rounded-3xl p-4 sm:p-5 text-center relative speech-bubble border-2 border-white shadow-xl">
+            <div
+                class="inline-flex items-center gap-1.5 bg-sky-100/90 text-sky-700 text-xs font-bold px-3 py-1 rounded-full mb-1.5">
+                <span>🎀 Hello Kitty 的聖誕祝福</span>
+            </div>
+            <p id="kitty-speech-text" class="text-sky-900 font-bold text-base sm:text-lg leading-relaxed">
+                Merry Christmas! 願你的冬天充滿溫暖與奇蹟 ❄️💙
+            </p>
+        </div>
+    </div>
+
+    <!-- 聖誕幸運籤詩 / 祝福卡彈窗 (預設隱藏) -->
+    <div id="fortune-modal"
+        class="fixed inset-0 z-30 hidden flex items-center justify-center p-4 bg-sky-950/25 backdrop-blur-sm">
+        <div
+            class="glass-panel bg-white/90 rounded-3xl max-w-sm w-full p-6 sm:p-7 text-center relative border-2 border-white shadow-2xl fortune-card-anim">
+            <!-- 裝飾雪花角落 -->
+            <div
+                class="absolute -top-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-sky-400 to-blue-400 text-white px-4 py-1 rounded-full text-xs sm:text-sm font-bold shadow-md flex items-center gap-1.5">
+                <span>🎁</span>
+                <span>聖誕幸運籤詩</span>
+                <span>❄️</span>
+            </div>
+
+            <!-- 卡片圖示 -->
+            <div class="mt-3 mb-3 flex justify-center">
+                <div
+                    class="w-16 h-16 rounded-2xl bg-gradient-to-br from-sky-100 to-blue-200 flex items-center justify-center text-3xl shadow-inner border border-white">
+                    <span id="fortune-emoji">🎀</span>
+                </div>
+            </div>
+
+            <!-- 籤詩等級 -->
+            <div id="fortune-luck" class="text-sky-500 font-black text-sm tracking-widest uppercase mb-1">
+                ★ 冰雪奇蹟・大吉 ★
+            </div>
+
+            <!-- 籤詩標題 -->
+            <h3 id="fortune-title" class="text-xl sm:text-2xl font-black text-sky-900 mb-3">
+                純白星願成真卡
+            </h3>
+
+            <!-- 分隔線 -->
+            <div
+                class="w-16 h-1 bg-gradient-to-r from-transparent via-sky-300 to-transparent mx-auto mb-3 rounded-full">
+            </div>
+
+            <!-- 籤詩內容 -->
+            <p id="fortune-desc" class="text-sky-800 text-sm sm:text-base leading-relaxed font-medium mb-5">
+                就像冬夜裡最閃亮的那顆北極星，你許下的心願正乘著雪花悄悄實現中！
+            </p>
+
+            <!-- 幸運小物 -->
+            <div
+                class="bg-sky-50/90 rounded-2xl py-2.5 px-4 mb-5 border border-sky-100 flex items-center justify-between text-xs sm:text-sm">
+                <span class="text-sky-600 font-bold">❄️ 聖誕幸運物</span>
+                <span id="fortune-item" class="text-sky-900 font-bold">銀白蝴蝶結熱可可</span>
+            </div>
+
+            <!-- 關閉按鈕 -->
+            <button id="close-fortune-btn"
+                class="w-full py-3 rounded-2xl bg-gradient-to-r from-sky-400 to-blue-500 hover:from-sky-500 hover:to-blue-600 text-white font-bold text-sm sm:text-base shadow-lg shadow-sky-300/50 transition-all active:scale-95 cursor-pointer">
+                收下這份聖誕祝福 💙
+            </button>
+        </div>
+    </div>
+
+    <!-- 底部玻璃擬態控制面板 -->
+    <footer class="fixed bottom-3 sm:bottom-6 left-1/2 -translate-x-1/2 z-20 w-[95%] max-w-2xl">
+        <div class="glass-panel rounded-3xl p-2.5 sm:p-3.5 shadow-xl">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">
+
+                <!-- 1. 飄雪強度切換 -->
+                <button id="btn-snow"
+                    class="glass-btn rounded-2xl py-2.5 px-3 flex flex-col items-center justify-center gap-0.5 cursor-pointer">
+                    <div class="flex items-center gap-1.5 font-bold text-xs sm:text-sm">
+                        <span>❄️</span>
+                        <span>飄雪強度</span>
+                    </div>
+                    <span id="snow-status" class="text-[11px] opacity-85 font-medium">浪漫微雪</span>
+                </button>
+
+                <!-- 2. 聖誕燈光模式 -->
+                <button id="btn-light"
+                    class="glass-btn rounded-2xl py-2.5 px-3 flex flex-col items-center justify-center gap-0.5 cursor-pointer">
+                    <div class="flex items-center gap-1.5 font-bold text-xs sm:text-sm">
+                        <span>✨</span>
+                        <span>燈光氛圍</span>
+                    </div>
+                    <span id="light-status" class="text-[11px] opacity-85 font-medium">夢幻冰藍</span>
+                </button>
+
+                <!-- 3. 自動旋轉視角 -->
+                <button id="btn-rotate"
+                    class="glass-btn active rounded-2xl py-2.5 px-3 flex flex-col items-center justify-center gap-0.5 cursor-pointer">
+                    <div class="flex items-center gap-1.5 font-bold text-xs sm:text-sm">
+                        <span>🔄</span>
+                        <span>自動旋轉</span>
+                    </div>
+                    <span id="rotate-status" class="text-[11px] opacity-90 font-medium">開啟中</span>
+                </button>
+
+                <!-- 4. 聖誕音樂盒 -->
+                <button id="btn-music"
+                    class="glass-btn rounded-2xl py-2.5 px-3 flex flex-col items-center justify-center gap-0.5 cursor-pointer">
+                    <div class="flex items-center gap-1.5 font-bold text-xs sm:text-sm">
+                        <span>🎵</span>
+                        <span>聖誕八音盒</span>
+                    </div>
+                    <span id="music-status" class="text-[11px] opacity-85 font-medium">點擊播放</span>
+                </button>
+
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        /**
+         * ==========================================
+         * 1. Web Audio API 聖誕八音盒音樂合成器
+         * 無需外部音檔，即時合成清脆夢幻的八音盒音色
+         * ==========================================
+         */
+        class ChristmasMusicBox {
+            constructor() {
+                this.ctx = null;
+                this.isPlaying = false;
+                this.timerId = null;
+                this.noteIndex = 0;
+
+                // 《We Wish You a Merry Christmas》八音盒旋律 (音符頻率與拍數)
+                const N = {
+                    C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88,
+                    C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.00
+                };
+
+                this.melody = [
+                    // We wish you a merry Christmas
+                    { f: N.D4, d: 0.4 }, { f: N.G4, d: 0.4 }, { f: N.G4, d: 0.2 }, { f: N.A4, d: 0.2 }, { f: N.G4, d: 0.2 }, { f: N.F4, d: 0.2 },
+                    { f: N.E4, d: 0.4 }, { f: N.E4, d: 0.4 }, { f: N.E4, d: 0.4 },
+                    // We wish you a merry Christmas
+                    { f: N.A4, d: 0.4 }, { f: N.A4, d: 0.2 }, { f: N.B4, d: 0.2 }, { f: N.A4, d: 0.2 }, { f: N.G4, d: 0.2 },
+                    { f: N.F4, d: 0.4 }, { f: N.D4, d: 0.4 }, { f: N.D4, d: 0.4 },
+                    // We wish you a merry Christmas
+                    { f: N.B4, d: 0.4 }, { f: N.B4, d: 0.2 }, { f: N.C5, d: 0.2 }, { f: N.B4, d: 0.2 }, { f: N.A4, d: 0.2 },
+                    { f: N.G4, d: 0.4 }, { f: N.E4, d: 0.4 }, { f: N.D4, d: 0.2 }, { f: N.D4, d: 0.2 },
+                    // And a happy new year!
+                    { f: N.E4, d: 0.4 }, { f: N.A4, d: 0.4 }, { f: N.F4, d: 0.4 }, { f: N.G4, d: 0.8 },
+                    // Rest
+                    { f: 0, d: 0.4 },
+                    // Good tidings we bring to you and your kin
+                    { f: N.D4, d: 0.4 }, { f: N.G4, d: 0.4 }, { f: N.G4, d: 0.4 }, { f: N.G4, d: 0.4 }, { f: N.F4, d: 0.8 },
+                    { f: N.F4, d: 0.4 }, { f: N.G4, d: 0.4 }, { f: N.F4, d: 0.4 }, { f: N.E4, d: 0.4 }, { f: N.D4, d: 0.8 },
+                    // We wish you a merry Christmas and a happy new year
+                    { f: N.A4, d: 0.4 }, { f: N.B4, d: 0.4 }, { f: N.A4, d: 0.4 }, { f: N.G4, d: 0.4 },
+                    { f: N.D5, d: 0.4 }, { f: N.D4, d: 0.4 }, { f: N.D4, d: 0.2 }, { f: N.D4, d: 0.2 },
+                    { f: N.E4, d: 0.4 }, { f: N.A4, d: 0.4 }, { f: N.F4, d: 0.4 }, { f: N.G4, d: 0.9 },
+                    { f: 0, d: 0.6 }
+                ];
+            }
+
+            initContext() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioCtx();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            // 彈奏單顆八音盒水晶音符
+            playBellNote(freq, duration = 0.8) {
+                if (!freq || !this.ctx) return;
+                const now = this.ctx.currentTime;
+
+                // 主音 (清脆正弦波)
+                const osc1 = this.ctx.createOscillator();
+                // 泛音 (八度高音增加八音盒金屬共鳴感)
+                const osc2 = this.ctx.createOscillator();
+                const gainNode = this.ctx.createGain();
+
+                osc1.type = 'sine';
+                osc1.frequency.setValueAtTime(freq * 2, now); // 提高八度更像八音盒
+
+                osc2.type = 'triangle';
+                osc2.frequency.setValueAtTime(freq * 4, now);
+
+                const subGain = this.ctx.createGain();
+                subGain.gain.setValueAtTime(0.08, now); // 泛音較輕
+
+                // 八音盒特有的瞬態敲擊與長尾音包絡線
+                gainNode.gain.setValueAtTime(0.001, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.22, now + 0.015);
+                gainNode.gain.exponentialRampToValueAtTime(0.0008, now + duration * 2.2);
+
+                osc1.connect(gainNode);
+                osc2.connect(subGain);
+                subGain.connect(gainNode);
+                gainNode.connect(this.ctx.destination);
+
+                osc1.start(now);
+                osc2.start(now);
+                osc1.stop(now + duration * 2.3);
+                osc2.stop(now + duration * 2.3);
+            }
+
+            // 互動音效：點擊 Hello Kitty 或打開禮物盒的魔法風鈴聲
+            playSparkleChime() {
+                this.initContext();
+                const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51];
+                notes.forEach((freq, idx) => {
+                    setTimeout(() => {
+                        this.playBellNote(freq, 0.5);
+                    }, idx * 75);
+                });
+            }
+
+            toggle() {
+                this.initContext();
+                this.isPlaying = !this.isPlaying;
+                if (this.isPlaying) {
+                    this.scheduleNextNote();
+                } else {
+                    clearTimeout(this.timerId);
+                }
+                return this.isPlaying;
+            }
+
+            scheduleNextNote() {
+                if (!this.isPlaying) return;
+                const note = this.melody[this.noteIndex];
+                if (note.f > 0) {
+                    this.playBellNote(note.f, note.d);
+                }
+                this.noteIndex = (this.noteIndex + 1) % this.melody.length;
+                this.timerId = setTimeout(() => {
+                    this.scheduleNextNote();
+                }, note.d * 1000);
+            }
+        }
+
+        const musicBox = new ChristmasMusicBox();
+
+        /**
+         * ==========================================
+         * 2. 祝福語與幸運籤詩資料庫
+         * ==========================================
+         */
+        const KITTY_BLESSINGS = [
+            "Merry Christmas! 願你的冬天充滿溫暖與奇蹟 ❄️💙",
+            "叮叮噹～Hello Kitty 送你一朵永不融化的幸福雪花 🎀✨",
+            "在這個純白浪漫的聖誕夜，願你所有的夢想都閃閃發光 🌟💙",
+            "冷冷的冬天裡，記得要喝杯熱可可，保持可愛與好心情喔 ☕❄️",
+            "雪花飄落的時候，好運也正悄悄飛向你的身邊呢 🎀💫",
+            "聖誕快樂！謝謝你來到我的冰雪小世界，祝你每天都像糖果一樣甜 🍬💙"
+        ];
+
+        const FORTUNE_CARDS = [
+            {
+                emoji: "🎀",
+                luck: "★ 冰雪奇蹟・超吉 ★",
+                title: "純白星願成真卡",
+                desc: "就像冬夜裡最閃亮的那顆北極星，你心中期待已久的小願望，正乘著雪花悄悄實現中！",
+                item: "銀白蝴蝶結熱可可"
+            },
+            {
+                emoji: "❄️",
+                luck: "★ 夢幻結晶・大吉 ★",
+                title: "冰晶守護好運卡",
+                desc: "Hello Kitty 為你施展了冰雪魔法！接下來的日子裡，所有的煩惱都會像雪一樣融化，只留下純粹的快樂。",
+                item: "淺藍雪花水晶球"
+            },
+            {
+                emoji: "💙",
+                luck: "★ 暖心相伴・大吉 ★",
+                title: "冬日甜蜜相遇卡",
+                desc: "在銀白色的浪漫季節裡，你將會遇見意想不到的驚喜與溫暖，身邊的人都會被你的笑容治癒！",
+                item: "珍珠白棉花糖拿鐵"
+            },
+            {
+                emoji: "🌟",
+                luck: "★ 星光閃耀・上吉 ★",
+                title: "極光靈感爆發卡",
+                desc: "聖誕樹頂的冰晶之星正為你閃耀！無論是學習、工作或生活，都會湧現滿滿的靈感與好運氣。",
+                item: "冰藍色毛絨圍巾"
+            },
+            {
+                emoji: "🔔",
+                luck: "★ 鈴聲報喜・大吉 ★",
+                title: "幸福滿載聖誕卡",
+                desc: "聽見清脆的聖誕鈴聲了嗎？那代表一份專屬你的幸福包裹正在派送中，準備迎接美好的一年吧！",
+                item: "銀色小鈴鐺吊飾"
+            }
+        ];
+
+        /**
+         * ==========================================
+         * 3. Three.js 3D 場景初始化與構築
+         * ==========================================
+         */
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        // 柔和冰藍色霧氣，讓遠景自然融入背景漸層
+        scene.fog = new THREE.FogExp2(0xdbf0ff, 0.026);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(0, 3.6, 10.5);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.outputEncoding = THREE.sRGBEncoding;
+        container.appendChild(renderer.domElement);
+
+        // OrbitControls 滑鼠拖拽旋轉與滾輪縮放
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.maxPolarAngle = Math.PI / 2 - 0.03; // 防止視角穿入雪地地下
+        controls.minDistance = 4.5;
+        controls.maxDistance = 18;
+        controls.target.set(0, 1.8, 0);
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 0.75;
+
+        // 建立圓形柔光貼圖 (用於雪花與魔法粒子，無需外部圖片)
+        function createSoftCircleTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 64;
+            canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+            grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+            grad.addColorStop(0.45, 'rgba(235, 248, 255, 0.85)');
+            grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 64, 64);
+            const texture = new THREE.CanvasTexture(canvas);
+            return texture;
+        }
+        const snowTexture = createSoftCircleTexture();
+
+        /**
+         * 燈光系統設置 (支援三種模式切換)
+         */
+        const hemiLight = new THREE.HemisphereLight(0xffffff, 0xb3dcff, 0.95);
+        hemiLight.position.set(0, 20, 0);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+        dirLight.position.set(6, 12, 8);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        dirLight.shadow.camera.near = 1;
+        dirLight.shadow.camera.far = 30;
+        const d = 8;
+        dirLight.shadow.camera.left = -d;
+        dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d;
+        dirLight.shadow.camera.bottom = -d;
+        dirLight.shadow.bias = -0.001;
+        scene.add(dirLight);
+
+        // 夢幻冰藍補光與聖誕樹星光點光源
+        const icePointLight = new THREE.PointLight(0x7cc4fa, 1.1, 16);
+        icePointLight.position.set(-3, 4, 3);
+        scene.add(icePointLight);
+
+        const treeStarLight = new THREE.PointLight(0xa3daff, 1.4, 12);
+        treeStarLight.position.set(-2.2, 5.2, -0.5);
+        scene.add(treeStarLight);
+
+        /**
+         * 雪地場景與背景小雪丘
+         */
+        const groundGeo = new THREE.CircleGeometry(28, 64);
+        const groundMat = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            roughness: 0.65,
+            metalness: 0.05
+        });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // 裝飾性起伏雪丘與冰晶石
+        const moundMat = new THREE.MeshStandardMaterial({ color: 0xf4faff, roughness: 0.7 });
+        const moundPositions = [
+            { x: -6.5, z: -4.5, r: 2.8, sy: 0.45 },
+            { x: 6.8, z: -3.8, r: 3.2, sy: 0.5 },
+            { x: -4.2, z: -7.5, r: 3.8, sy: 0.6 },
+            { x: 4.5, z: -6.8, r: 3.5, sy: 0.55 }
+        ];
+        moundPositions.forEach(m => {
+            const mGeo = new THREE.SphereGeometry(m.r, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+            const mound = new THREE.Mesh(mGeo, moundMat);
+            mound.position.set(m.x, -0.05, m.z);
+            mound.scale.set(1, m.sy, 1);
+            mound.receiveShadow = true;
+            scene.add(mound);
+        });
+
+        // 場景周圍點綴的小雪人與冰晶柱
+        function createMiniSnowman(x, z, scale = 0.65) {
+            const smGroup = new THREE.Group();
+            const snowM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
+            const blueM = new THREE.MeshStandardMaterial({ color: 0x63b3ed, roughness: 0.3 });
+            const blackM = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.2 });
+
+            const bottom = new THREE.Mesh(new THREE.SphereGeometry(0.65, 24, 24), snowM);
+            bottom.position.y = 0.55;
+            bottom.castShadow = true;
+            smGroup.add(bottom);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.45, 24, 24), snowM);
+            head.position.y = 1.45;
+            head.castShadow = true;
+            smGroup.add(head);
+
+            // 冰藍小圍巾
+            const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.09, 12, 24), blueM);
+            scarf.rotation.x = Math.PI / 2;
+            scarf.position.y = 1.08;
+            smGroup.add(scarf);
+
+            // 小眼睛
+            const eyeGeo = new THREE.SphereGeometry(0.045, 12, 12);
+            const eyeL = new THREE.Mesh(eyeGeo, blackM);
+            eyeL.position.set(-0.15, 1.5, 0.4);
+            const eyeR = new THREE.Mesh(eyeGeo, blackM);
+            eyeR.position.set(0.15, 1.5, 0.4);
+            smGroup.add(eyeL, eyeR);
+
+            // 藍白聖誕小帽子
+            const hat = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.65, 20), blueM);
+            hat.position.set(0.08, 2.02, 0);
+            hat.rotation.z = -0.18;
+            smGroup.add(hat);
+
+            const pom = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 12), snowM);
+            pom.position.set(0.14, 2.34, 0);
+            smGroup.add(pom);
+
+            smGroup.position.set(x, 0, z);
+            smGroup.scale.setScalar(scale);
+            smGroup.lookAt(0, 0, 4);
+            scene.add(smGroup);
+        }
+        createMiniSnowman(3.6, -1.8, 0.7);
+        createMiniSnowman(-4.4, 1.2, 0.55);
+
+        /**
+         * ==========================================
+         * 4. 打造 3D Hello Kitty 角色模型 (純白與冰雪藍聖誕造型)
+         * ==========================================
+         */
+        const kittyRoot = new THREE.Group();
+        kittyRoot.position.set(0.95, 0, 0.45);
+        kittyRoot.rotation.y = -0.22;
+        scene.add(kittyRoot);
+
+        // 材質定義
+        const kittyWhiteMat = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            roughness: 0.32,
+            metalness: 0.02
+        });
+        const iceBlueDressMat = new THREE.MeshStandardMaterial({
+            color: 0x7cc4fa, // 夢幻冰雪藍
+            roughness: 0.38,
+            metalness: 0.08
+        });
+        const deepIceBlueMat = new THREE.MeshStandardMaterial({
+            color: 0x4299e1, // 蝴蝶結主色
+            roughness: 0.28,
+            metalness: 0.15
+        });
+        const silverPearlMat = new THREE.MeshStandardMaterial({
+            color: 0xeaf6ff,
+            roughness: 0.2,
+            metalness: 0.45
+        });
+        const kittyEyeMat = new THREE.MeshStandardMaterial({
+            color: 0x1a202c,
+            roughness: 0.15
+        });
+        const kittyNoseMat = new THREE.MeshStandardMaterial({
+            color: 0xf6e05e, // 經典可愛黃色小鼻子
+            roughness: 0.25
+        });
+
+        // --- 身體與藍色聖誕洋裝 ---
+        const bodyGroup = new THREE.Group();
+        kittyRoot.add(bodyGroup);
+
+        // 洋裝主體 (圓潤錐形)
+        const dressGeo = new THREE.CylinderGeometry(0.56, 0.92, 1.25, 32);
+        const dress = new THREE.Mesh(dressGeo, iceBlueDressMat);
+        dress.position.y = 0.98;
+        dress.castShadow = true;
+        dress.receiveShadow = true;
+        bodyGroup.add(dress);
+
+        // 洋裝下擺純白毛絨滾邊
+        const hemTrim = new THREE.Mesh(new THREE.TorusGeometry(0.91, 0.11, 16, 36), kittyWhiteMat);
+        hemTrim.rotation.x = Math.PI / 2;
+        hemTrim.position.y = 0.38;
+        hemTrim.castShadow = true;
+        bodyGroup.add(hemTrim);
+
+        // 洋裝領口純白毛絨滾邊
+        const collarTrim = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.09, 16, 32), kittyWhiteMat);
+        collarTrim.rotation.x = Math.PI / 2;
+        collarTrim.position.y = 1.56;
+        bodyGroup.add(collarTrim);
+
+        // 洋裝胸前兩顆銀白珍珠鈕扣
+        const btnGeo = new THREE.SphereGeometry(0.065, 16, 16);
+        const btn1 = new THREE.Mesh(btnGeo, silverPearlMat);
+        btn1.position.set(0, 1.26, 0.66);
+        const btn2 = new THREE.Mesh(btnGeo, silverPearlMat);
+        btn2.position.set(0, 1.02, 0.74);
+        bodyGroup.add(btn1, btn2);
+
+        // --- 圓潤小腳 ---
+        const footGeo = new THREE.SphereGeometry(0.28, 24, 24);
+        const footL = new THREE.Mesh(footGeo, kittyWhiteMat);
+        footL.scale.set(0.95, 0.72, 1.28);
+        footL.position.set(-0.36, 0.2, 0.12);
+        footL.castShadow = true;
+
+        const footR = new THREE.Mesh(footGeo, kittyWhiteMat);
+        footR.scale.set(0.95, 0.72, 1.28);
+        footR.position.set(0.36, 0.2, 0.12);
+        footR.castShadow = true;
+        bodyGroup.add(footL, footR);
+
+        // --- 小手 (獨立群組方便揮手動畫) ---
+        const leftArmGroup = new THREE.Group();
+        leftArmGroup.position.set(-0.62, 1.42, 0.05);
+        const armGeo = new THREE.SphereGeometry(0.24, 24, 24);
+        const leftArm = new THREE.Mesh(armGeo, kittyWhiteMat);
+        leftArm.scale.set(0.85, 1.45, 0.85);
+        leftArm.position.set(-0.15, -0.22, 0.08);
+        leftArm.rotation.z = 0.48;
+        leftArm.castShadow = true;
+        leftArmGroup.add(leftArm);
+        bodyGroup.add(leftArmGroup);
+
+        const rightArmGroup = new THREE.Group();
+        rightArmGroup.position.set(0.62, 1.42, 0.05);
+        const rightArm = new THREE.Mesh(armGeo, kittyWhiteMat);
+        rightArm.scale.set(0.85, 1.45, 0.85);
+        rightArm.position.set(0.15, -0.22, 0.08);
+        rightArm.rotation.z = -0.48;
+        rightArm.castShadow = true;
+        rightArmGroup.add(rightArm);
+        bodyGroup.add(rightArmGroup);
+
+        // 背後可愛小圓尾巴
+        const tail = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 16), kittyWhiteMat);
+        tail.position.set(0, 0.55, -0.88);
+        bodyGroup.add(tail);
+
+        // --- 頭部群組 (微幅歪頭呼吸動畫) ---
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 2.28, 0);
+        kittyRoot.add(headGroup);
+
+        // 經典橫向橢圓大頭
+        const headGeo = new THREE.SphereGeometry(1.05, 40, 32);
+        const headMesh = new THREE.Mesh(headGeo, kittyWhiteMat);
+        headMesh.scale.set(1.24, 0.96, 0.94);
+        headMesh.castShadow = true;
+        headMesh.receiveShadow = true;
+        headGroup.add(headMesh);
+
+        // 三角形圓潤貓耳 (左、右)
+        function createCatEar(isLeft) {
+            const earGeo = new THREE.ConeGeometry(0.38, 0.65, 28);
+            const ear = new THREE.Mesh(earGeo, kittyWhiteMat);
+            ear.scale.set(1.0, 1.0, 0.68);
+            const sign = isLeft ? -1 : 1;
+            ear.position.set(sign * 0.78, 0.88, 0.02);
+            ear.rotation.z = -sign * 0.44;
+            ear.castShadow = true;
+            return ear;
+        }
+        headGroup.add(createCatEar(true), createCatEar(false));
+
+        // 標誌性冰雪藍與銀白聖誕蝴蝶結 (位於右耳前側)
+        const bowGroup = new THREE.Group();
+        bowGroup.position.set(0.76, 0.68, 0.56);
+        bowGroup.rotation.set(0.15, 0.35, -0.38);
+
+        const bowWingGeo = new THREE.SphereGeometry(0.24, 24, 24);
+        const bowLeft = new THREE.Mesh(bowWingGeo, deepIceBlueMat);
+        bowLeft.scale.set(1.15, 0.92, 0.65);
+        bowLeft.position.set(-0.22, 0, 0);
+
+        const bowRight = new THREE.Mesh(bowWingGeo, deepIceBlueMat);
+        bowRight.scale.set(1.15, 0.92, 0.65);
+        bowRight.position.set(0.22, 0, 0);
+
+        // 蝴蝶結銀白珍珠中心結
+        const bowCenter = new THREE.Mesh(new THREE.SphereGeometry(0.14, 20, 20), silverPearlMat);
+        bowCenter.scale.set(1, 1, 0.85);
+        bowCenter.position.set(0, 0, 0.06);
+
+        // 蝴蝶結內側小裝飾球
+        const dotL = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 12), silverPearlMat);
+        dotL.position.set(-0.14, 0, 0.13);
+        const dotR = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 12), silverPearlMat);
+        dotR.position.set(0.14, 0, 0.13);
+
+        bowGroup.add(bowLeft, bowRight, bowCenter, dotL, dotR);
+        headGroup.add(bowGroup);
+
+        // 可愛橢圓黑眼睛
+        const eyeGeo = new THREE.SphereGeometry(0.095, 20, 20);
+        const leftEye = new THREE.Mesh(eyeGeo, kittyEyeMat);
+        leftEye.scale.set(0.85, 1.25, 0.55);
+        leftEye.position.set(-0.46, -0.06, 0.93);
+
+        const rightEye = new THREE.Mesh(eyeGeo, kittyEyeMat);
+        rightEye.scale.set(0.85, 1.25, 0.55);
+        rightEye.position.set(0.46, -0.06, 0.93);
+        headGroup.add(leftEye, rightEye);
+
+        // 經典橫向橢圓黃色小鼻子
+        const nose = new THREE.Mesh(new THREE.SphereGeometry(0.095, 20, 20), kittyNoseMat);
+        nose.scale.set(1.32, 0.88, 0.65);
+        nose.position.set(0, -0.22, 0.98);
+        headGroup.add(nose);
+
+        // 左右各三根鬍鬚
+        const whiskerMat = new THREE.MeshStandardMaterial({ color: 0x2d3748, roughness: 0.3 });
+        const whiskerGeo = new THREE.CylinderGeometry(0.015, 0.015, 0.36, 10);
+        const whiskerConfigs = [
+            { y: -0.06, rz: 1.42, ry: 0.25 },
+            { y: -0.20, rz: 1.57, ry: 0.28 },
+            { y: -0.34, rz: 1.72, ry: 0.25 }
+        ];
+        [-1, 1].forEach(side => {
+            whiskerConfigs.forEach(cfg => {
+                const w = new THREE.Mesh(whiskerGeo, whiskerMat);
+                w.position.set(side * 1.12, cfg.y, 0.42);
+                w.rotation.z = side * cfg.rz;
+                w.rotation.y = -side * cfg.ry;
+                headGroup.add(w);
+            });
+        });
+
+        /**
+         * ==========================================
+         * 5. 打造夢幻「純白與冰藍色聖誕樹」
+         * ==========================================
+         */
+        const treeGroup = new THREE.Group();
+        treeGroup.position.set(-2.15, 0, -0.55);
+        scene.add(treeGroup);
+
+        // 樹幹
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.6 });
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 1.1, 20), trunkMat);
+        trunk.position.y = 0.55;
+        trunk.castShadow = true;
+        treeGroup.add(trunk);
+
+        // 四層純白與冰藍漸層樹冠
+        const treeLayers = [
+            { y: 1.65, r: 1.85, h: 1.8, color: 0xe6f4ff },
+            { y: 2.65, r: 1.50, h: 1.65, color: 0xf2f9ff },
+            { y: 3.55, r: 1.15, h: 1.5, color: 0xffffff },
+            { y: 4.35, r: 0.78, h: 1.25, color: 0xf7fbff }
+        ];
+
+        const ornamentBalls = [];
+        const ornamentColors = [0x63b3ed, 0x90cdf4, 0xffffff, 0xdbeafe, 0x3182ce];
+
+        treeLayers.forEach((layer, idx) => {
+            const coneGeo = new THREE.ConeGeometry(layer.r, layer.h, 32);
+            const coneMat = new THREE.MeshStandardMaterial({
+                color: layer.color,
+                roughness: 0.42,
+                metalness: 0.08
+            });
+            const cone = new THREE.Mesh(coneGeo, coneMat);
+            cone.position.y = layer.y;
+            cone.castShadow = true;
+            cone.receiveShadow = true;
+            treeGroup.add(cone);
+
+            // 每層樹緣掛滿銀色、淺藍、珍珠白聖誕球飾品
+            const ballCount = 10 - idx * 2;
+            const ringY = layer.y - layer.h * 0.36;
+            const ringR = layer.r * 0.88;
+
+            for (let i = 0; i < ballCount; i++) {
+                const angle = (i / ballCount) * Math.PI * 2 + idx * 0.5;
+                const ballColor = ornamentColors[(i + idx) % ornamentColors.length];
+                const ballMat = new THREE.MeshStandardMaterial({
+                    color: ballColor,
+                    roughness: 0.15,
+                    metalness: 0.55,
+                    emissive: ballColor,
+                    emissiveIntensity: 0.18
+                });
+                const ball = new THREE.Mesh(new THREE.SphereGeometry(0.13, 18, 18), ballMat);
+                ball.position.set(Math.cos(angle) * ringR, ringY, Math.sin(angle) * ringR);
+                ball.castShadow = true;
+                treeGroup.add(ball);
+                ornamentBalls.push(ball);
+            }
+        });
+
+        // 樹頂發光冰晶星星
+        const starGroup = new THREE.Group();
+        starGroup.position.set(0, 5.2, 0);
+        const starMat = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            emissive: 0x7cc4fa,
+            emissiveIntensity: 0.95,
+            roughness: 0.1,
+            metalness: 0.3
+        });
+        // 用兩個交錯八面體組成 3D 立體光芒星
+        const starOct1 = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), starMat);
+        const starOct2 = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), starMat);
+        starOct2.rotation.y = Math.PI / 4;
+        starOct2.rotation.z = Math.PI / 4;
+        starGroup.add(starOct1, starOct2);
+        treeGroup.add(starGroup);
+
+        /**
+         * ==========================================
+         * 6. 聖誕樹下的藍白立體禮物盒 (支援點擊開蓋抽籤詩)
+         * ==========================================
+         */
+        const giftBoxes = [];
+
+        function createGiftBox({ x, z, w, h, d, rotY, boxColor, ribbonColor }) {
+            const giftGroup = new THREE.Group();
+            giftGroup.position.set(x, 0, z);
+            giftGroup.rotation.y = rotY;
+
+            const boxMat = new THREE.MeshStandardMaterial({ color: boxColor, roughness: 0.35 });
+            const ribMat = new THREE.MeshStandardMaterial({ color: ribbonColor, roughness: 0.25, metalness: 0.2 });
+
+            // 盒身
+            const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), boxMat);
+            body.position.y = h / 2;
+            body.castShadow = true;
+            body.receiveShadow = true;
+            giftGroup.add(body);
+
+            // 盒身十字緞帶
+            const rib1 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.02, h, d * 0.22), ribMat);
+            rib1.position.y = h / 2;
+            const rib2 = new THREE.Mesh(new THREE.BoxGeometry(w * 0.22, h, d + 0.02), ribMat);
+            rib2.position.y = h / 2;
+            giftGroup.add(rib1, rib2);
+
+            // 盒蓋群組 (開啟時會彈起旋轉)
+            const lidGroup = new THREE.Group();
+            lidGroup.position.set(0, h, 0);
+
+            const lidH = h * 0.24;
+            const lid = new THREE.Mesh(new THREE.BoxGeometry(w * 1.08, lidH, d * 1.08), boxMat);
+            lid.position.y = lidH / 2;
+            lid.castShadow = true;
+            lidGroup.add(lid);
+
+            const lidRib1 = new THREE.Mesh(new THREE.BoxGeometry(w * 1.1, lidH + 0.01, d * 0.22), ribMat);
+            lidRib1.position.y = lidH / 2;
+            const lidRib2 = new THREE.Mesh(new THREE.BoxGeometry(w * 0.22, lidH + 0.01, d * 1.1), ribMat);
+            lidRib2.position.y = lidH / 2;
+            lidGroup.add(lidRib1, lidRib2);
+
+            // 盒頂小蝴蝶結
+            const bowL = new THREE.Mesh(new THREE.TorusGeometry(w * 0.16, 0.04, 10, 20), ribMat);
+            bowL.position.set(-w * 0.14, lidH + 0.08, 0);
+            bowL.rotation.y = 0.3;
+            const bowR = new THREE.Mesh(new THREE.TorusGeometry(w * 0.16, 0.04, 10, 20), ribMat);
+            bowR.position.set(w * 0.14, lidH + 0.08, 0);
+            bowR.rotation.y = -0.3;
+            lidGroup.add(bowL, bowR);
+
+            giftGroup.add(lidGroup);
+            scene.add(giftGroup);
+
+            const giftData = {
+                group: giftGroup,
+                lid: lidGroup,
+                openProgress: 0,
+                isOpening: false
+            };
+            giftBoxes.push(giftData);
+            return giftData;
+        }
+
+        // 擺放三個不同尺寸的藍白禮物盒
+        createGiftBox({ x: -1.15, z: 1.15, w: 0.85, h: 0.72, d: 0.85, rotY: 0.35, boxColor: 0x7cc4fa, ribbonColor: 0xffffff });
+        createGiftBox({ x: -2.55, z: 1.35, w: 0.72, h: 0.58, d: 0.72, rotY: -0.25, boxColor: 0xffffff, ribbonColor: 0x4299e1 });
+        createGiftBox({ x: -0.45, z: 1.75, w: 0.58, h: 0.48, d: 0.58, rotY: 0.65, boxColor: 0xdbeafe, ribbonColor: 0x3182ce });
+
+        /**
+         * ==========================================
+         * 7. 立體飄雪粒子系統 & 點擊爆發愛心星星特效
+         * ==========================================
+         */
+        const SNOW_COUNT = 950;
+        const snowGeo = new THREE.BufferGeometry();
+        const snowPositions = new Float32Array(SNOW_COUNT * 3);
+        const snowVelocities = [];
+
+        for (let i = 0; i < SNOW_COUNT; i++) {
+            snowPositions[i * 3] = (Math.random() - 0.5) * 26;
+            snowPositions[i * 3 + 1] = Math.random() * 16;
+            snowPositions[i * 3 + 2] = (Math.random() - 0.5) * 26;
+            snowVelocities.push({
+                y: 0.015 + Math.random() * 0.025,
+                xDrift: (Math.random() - 0.5) * 0.012,
+                phase: Math.random() * Math.PI * 2
+            });
+        }
+        snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPositions, 3));
+
+        const snowMat = new THREE.PointsMaterial({
+            color: 0xffffff,
+            size: 0.24,
+            map: snowTexture,
+            transparent: true,
+            opacity: 0.92,
+            depthWrite: false
+        });
+        const snowSystem = new THREE.Points(snowGeo, snowMat);
+        scene.add(snowSystem);
+
+        // 爆發特效粒子池 (愛心與冰晶星)
+        const burstParticles = [];
+
+        // 建立 3D 愛心幾何體
+        function createHeartGeometry() {
+            const shape = new THREE.Shape();
+            const x = 0, y = 0;
+            shape.moveTo(x, y + 0.15);
+            shape.bezierCurveTo(x, y + 0.15, x - 0.15, y, x - 0.25, y);
+            shape.bezierCurveTo(x - 0.42, y, x - 0.42, y + 0.22, x - 0.42, y + 0.22);
+            shape.bezierCurveTo(x - 0.42, y + 0.36, x - 0.25, y + 0.5, x, y + 0.65);
+            shape.bezierCurveTo(x + 0.25, y + 0.5, x + 0.42, y + 0.36, x + 0.42, y + 0.22);
+            shape.bezierCurveTo(x + 0.42, y + 0.22, x + 0.42, y, x + 0.25, y);
+            shape.bezierCurveTo(x + 0.15, y, x, y + 0.15, x, y + 0.15);
+
+            const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.08, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2 });
+            geo.center();
+            geo.rotateX(Math.PI); // 修正愛心朝上
+            return geo;
+        }
+        const heartGeo = createHeartGeometry();
+        const starBurstGeo = new THREE.OctahedronGeometry(0.16, 0);
+
+        function spawnBurstEffect(originPos, type = 'heart') {
+            const count = 22;
+            const palette = [0x63b3ed, 0x90cdf4, 0xffffff, 0xbee3f8, 0x4299e1];
+            for (let i = 0; i < count; i++) {
+                const color = palette[i % palette.length];
+                const mat = new THREE.MeshStandardMaterial({
+                    color: color,
+                    emissive: color,
+                    emissiveIntensity: 0.45,
+                    roughness: 0.2
+                });
+                const mesh = new THREE.Mesh(type === 'heart' ? heartGeo : starBurstGeo, mat);
+                mesh.position.copy(originPos);
+                mesh.position.y += 1.2;
+                const scale = 0.35 + Math.random() * 0.35;
+                mesh.scale.setScalar(scale);
+
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 0.04 + Math.random() * 0.08;
+                scene.add(mesh);
+
+                burstParticles.push({
+                    mesh,
+                    vx: Math.cos(angle) * speed,
+                    vy: 0.08 + Math.random() * 0.09,
+                    vz: Math.sin(angle) * speed,
+                    rotSpeed: (Math.random() - 0.5) * 0.15,
+                    life: 1.0
+                });
+            }
+        }
+
+        /**
+         * ==========================================
+         * 8. 點擊互動檢測 (Raycaster)
+         * ==========================================
+         */
+        const raycaster = new THREE.Raycaster();
+        const pointer = new THREE.Vector2();
+        let pointerDownPos = { x: 0, y: 0 };
+
+        // 紀錄點擊起始位置，區分「拖拽旋轉視角」與「點擊互動」
+        renderer.domElement.addEventListener('pointerdown', (e) => {
+            pointerDownPos = { x: e.clientX, y: e.clientY };
+        });
+
+        renderer.domElement.addEventListener('pointerup', (e) => {
+            const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+            if (dist > 6) return; // 若移動超過 6px 視為旋轉視角，不觸發點擊
+
+            pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+            pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(pointer, camera);
+
+            // 1. 檢測是否點擊到 Hello Kitty
+            const kittyHits = raycaster.intersectObjects(kittyRoot.children, true);
+            if (kittyHits.length > 0) {
+                triggerKittyInteraction();
+                return;
+            }
+
+            // 2. 檢測是否點擊到禮物盒
+            for (let i = 0; i < giftBoxes.length; i++) {
+                const giftHits = raycaster.intersectObjects(giftBoxes[i].group.children, true);
+                if (giftHits.length > 0) {
+                    triggerGiftInteraction(giftBoxes[i]);
+                    return;
+                }
+            }
+        });
+
+        // 滑鼠懸停游標變化提示可點擊
+        renderer.domElement.addEventListener('pointermove', (e) => {
+            pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+            pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(pointer, camera);
+
+            const kittyHits = raycaster.intersectObjects(kittyRoot.children, true);
+            let giftHit = false;
+            for (let i = 0; i < giftBoxes.length; i++) {
+                if (raycaster.intersectObjects(giftBoxes[i].group.children, true).length > 0) {
+                    giftHit = true;
+                    break;
+                }
+            }
+            container.style.cursor = (kittyHits.length > 0 || giftHit) ? 'pointer' : 'grab';
+        });
+
+        // --- Hello Kitty 點擊互動邏輯 ---
+        let kittyJumpTime = 0;
+        let isKittyJumping = false;
+        let speechTimeout = null;
+        let blessingIndex = 0;
+
+        function triggerKittyInteraction() {
+            isKittyJumping = true;
+            kittyJumpTime = 0;
+            musicBox.playSparkleChime();
+            spawnBurstEffect(kittyRoot.position, 'heart');
+
+            // 顯示溫馨聖誕祝福氣泡
+            const speechContainer = document.getElementById('kitty-speech-container');
+            const speechText = document.getElementById('kitty-speech-text');
+            speechText.textContent = KITTY_BLESSINGS[blessingIndex % KITTY_BLESSINGS.length];
+            blessingIndex++;
+
+            speechContainer.classList.remove('hidden');
+            // 重新觸發彈出動畫
+            const bubble = speechContainer.firstElementChild;
+            bubble.style.animation = 'none';
+            bubble.offsetHeight; // 強制重繪
+            bubble.style.animation = '';
+
+            clearTimeout(speechTimeout);
+            speechTimeout = setTimeout(() => {
+                speechContainer.classList.add('hidden');
+            }, 4800);
+        }
+
+        // --- 禮物盒點擊互動邏輯 ---
+        function triggerGiftInteraction(giftData) {
+            giftData.isOpening = true;
+            giftData.openProgress = 0;
+            musicBox.playSparkleChime();
+            spawnBurstEffect(giftData.group.position, 'star');
+
+            // 隨機抽取一張聖誕幸運籤詩
+            const card = FORTUNE_CARDS[Math.floor(Math.random() * FORTUNE_CARDS.length)];
+            document.getElementById('fortune-emoji').textContent = card.emoji;
+            document.getElementById('fortune-luck').textContent = card.luck;
+            document.getElementById('fortune-title').textContent = card.title;
+            document.getElementById('fortune-desc').textContent = card.desc;
+            document.getElementById('fortune-item').textContent = card.item;
+
+            setTimeout(() => {
+                document.getElementById('fortune-modal').classList.remove('hidden');
+            }, 320);
+        }
+
+        document.getElementById('close-fortune-btn').addEventListener('click', () => {
+            document.getElementById('fortune-modal').classList.add('hidden');
+            // 關閉卡片時蓋上禮物盒蓋
+            giftBoxes.forEach(g => {
+                g.isOpening = false;
+            });
+        });
+
+        /**
+         * ==========================================
+         * 9. 玻璃擬態控制面板功能綁定
+         * ==========================================
+         */
+        // 1) 飄雪強度切換 (微雪 / 暴風雪 / 暫停)
+        const snowModes = [
+            { name: '浪漫微雪', speedMult: 1.0, wind: 0.0, size: 0.24, visible: true },
+            { name: '夢幻暴風雪', speedMult: 2.8, wind: 0.035, size: 0.30, visible: true },
+            { name: '暫停飄雪', speedMult: 0, wind: 0, size: 0.24, visible: false }
+        ];
+        let currentSnowMode = 0;
+
+        document.getElementById('btn-snow').addEventListener('click', () => {
+            currentSnowMode = (currentSnowMode + 1) % snowModes.length;
+            const mode = snowModes[currentSnowMode];
+            document.getElementById('snow-status').textContent = mode.name;
+            snowSystem.visible = mode.visible;
+            snowMat.size = mode.size;
+        });
+
+        // 2) 聖誕燈光模式 (夢幻冰藍 / 暖白星光 / 極光閃爍)
+        const lightModes = [
+            { name: '夢幻冰藍', bg: 'linear-gradient(180deg, #b8dcff 0%, #e6f3ff 55%, #ffffff 100%)', fog: 0xdbf0ff, iceColor: 0x7cc4fa, starColor: 0xa3daff },
+            { name: '暖白星光', bg: 'linear-gradient(180deg, #cfe5ff 0%, #f5f9ff 55%, #ffffff 100%)', fog: 0xf0f7ff, iceColor: 0xfff3d6, starColor: 0xffeaa7 },
+            { name: '極光閃爍', bg: 'linear-gradient(180deg, #9be7ff 0%, #d4f1ff 50%, #f0f9ff 100%)', fog: 0xcceeff, iceColor: 0x64dfdf, starColor: 0x80ffdb }
+        ];
+        let currentLightMode = 0;
+
+        document.getElementById('btn-light').addEventListener('click', () => {
+            currentLightMode = (currentLightMode + 1) % lightModes.length;
+            const mode = lightModes[currentLightMode];
+            document.getElementById('light-status').textContent = mode.name;
+            document.body.style.background = mode.bg;
+            scene.fog.color.setHex(mode.fog);
+            icePointLight.color.setHex(mode.iceColor);
+            treeStarLight.color.setHex(mode.starColor);
+        });
+
+        // 3) 自動旋轉視角開關
+        const btnRotate = document.getElementById('btn-rotate');
+        const rotateStatus = document.getElementById('rotate-status');
+        btnRotate.addEventListener('click', () => {
+            controls.autoRotate = !controls.autoRotate;
+            if (controls.autoRotate) {
+                btnRotate.classList.add('active');
+                rotateStatus.textContent = '開啟中';
+            } else {
+                btnRotate.classList.remove('active');
+                rotateStatus.textContent = '已暫停';
+            }
+        });
+
+        // 4) 聖誕音樂盒開關
+        const btnMusic = document.getElementById('btn-music');
+        const musicStatus = document.getElementById('music-status');
+        btnMusic.addEventListener('click', () => {
+            const playing = musicBox.toggle();
+            if (playing) {
+                btnMusic.classList.add('active');
+                musicStatus.textContent = '旋律播放中 ♫';
+            } else {
+                btnMusic.classList.remove('active');
+                musicStatus.textContent = '點擊播放';
+            }
+        });
+
+        /**
+         * ==========================================
+         * 10. 主動畫渲染迴圈 & 視窗自適應
+         * ==========================================
+         */
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const elapsedTime = clock.getElapsedTime();
+
+            // 1. Hello Kitty 呼吸起伏與微幅歪頭擺動
+            const breath = Math.sin(elapsedTime * 2.4);
+            headGroup.rotation.z = Math.sin(elapsedTime * 1.6) * 0.065;
+            headGroup.position.y = 2.28 + breath * 0.025;
+            bodyGroup.scale.y = 1 + breath * 0.015;
+
+            // 點擊 Hello Kitty 時的開心跳躍與雙手揮舞動畫
+            if (isKittyJumping) {
+                kittyJumpTime += 0.045;
+                if (kittyJumpTime <= Math.PI) {
+                    kittyRoot.position.y = Math.sin(kittyJumpTime) * 0.65;
+                    leftArmGroup.rotation.z = -Math.sin(kittyJumpTime * 2) * 0.85;
+                    rightArmGroup.rotation.z = Math.sin(kittyJumpTime * 2) * 0.85;
+                    headGroup.rotation.z = Math.sin(kittyJumpTime * 3) * 0.14;
+                } else {
+                    kittyRoot.position.y = 0;
+                    leftArmGroup.rotation.z = 0;
+                    rightArmGroup.rotation.z = 0;
+                    isKittyJumping = false;
+                }
+            } else {
+                // 平常輕微自然擺手
+                leftArmGroup.rotation.z = Math.sin(elapsedTime * 2.0) * 0.06;
+                rightArmGroup.rotation.z = -Math.sin(elapsedTime * 2.0) * 0.06;
+            }
+
+            // 2. 聖誕樹頂冰晶星星旋轉與燈光閃爍
+            starGroup.rotation.y = elapsedTime * 1.1;
+            starGroup.position.y = 5.2 + Math.sin(elapsedTime * 2.5) * 0.05;
+
+            if (currentLightMode === 2) {
+                // 極光閃爍模式：動態變換極光色相
+                const hue = (elapsedTime * 0.12) % 1;
+                icePointLight.color.setHSL(0.5 + Math.sin(elapsedTime) * 0.12, 0.85, 0.65);
+                treeStarLight.intensity = 1.3 + Math.sin(elapsedTime * 6) * 0.5;
+            } else {
+                treeStarLight.intensity = 1.25 + Math.sin(elapsedTime * 3) * 0.25;
+            }
+
+            // 聖誕球飾品微光閃爍
+            ornamentBalls.forEach((ball, idx) => {
+                ball.material.emissiveIntensity = 0.15 + Math.sin(elapsedTime * 3 + idx) * 0.12;
+            });
+
+            // 3. 禮物盒開蓋動畫
+            giftBoxes.forEach(g => {
+                if (g.isOpening) {
+                    g.openProgress = Math.min(g.openProgress + 0.06, 1);
+                } else {
+                    g.openProgress = Math.max(g.openProgress - 0.06, 0);
+                }
+                // 平滑彈起與後掀效果
+                g.lid.position.y = 0.6 + g.openProgress * 0.45;
+                g.lid.rotation.x = -g.openProgress * 0.55;
+            });
+
+            // 4. 雪花粒子飄落更新
+            const sMode = snowModes[currentSnowMode];
+            if (sMode.visible) {
+                const positions = snowGeo.attributes.position.array;
+                for (let i = 0; i < SNOW_COUNT; i++) {
+                    const vel = snowVelocities[i];
+                    positions[i * 3 + 1] -= vel.y * sMode.speedMult;
+                    positions[i * 3] += Math.sin(elapsedTime + vel.phase) * 0.008 + sMode.wind;
+
+                    // 落到地面後重新回到天空
+                    if (positions[i * 3 + 1] < 0) {
+                        positions[i * 3 + 1] = 15 + Math.random() * 2;
+                        positions[i * 3] = (Math.random() - 0.5) * 26;
+                        positions[i * 3 + 2] = (Math.random() - 0.5) * 26;
+                    }
+                    if (positions[i * 3] > 13) positions[i * 3] = -13;
+                }
+                snowGeo.attributes.position.needsUpdate = true;
+            }
+
+            // 5. 爆發愛心與星星粒子更新
+            for (let i = burstParticles.length - 1; i >= 0; i--) {
+                const p = burstParticles[i];
+                p.mesh.position.x += p.vx;
+                p.mesh.position.y += p.vy;
+                p.mesh.position.z += p.vz;
+                p.vy -= 0.0025; // 微重力
+                p.mesh.rotation.y += p.rotSpeed;
+                p.mesh.rotation.z += p.rotSpeed;
+                p.life -= 0.018;
+                p.mesh.scale.setScalar(Math.max(0.01, p.life * 0.55));
+
+                if (p.life <= 0) {
+                    scene.remove(p.mesh);
+                    p.mesh.material.dispose();
+                    burstParticles.splice(i, 1);
+                }
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // 視窗大小調整自適應
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // 確保在 window.onload 後啟動 3D 動畫迴圈
+        window.onload = function () {
+            animate();
+        };
+    </script>
+</body>
+
+</html>
