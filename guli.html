@@ -1,0 +1,1447 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>圣诞快乐 · 谷粒</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Three.js & OrbitControls (jsDelivr CDN) -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body,
+        html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+            /* 深邃红木琥珀到焦糖玫瑰与香槟金渐变天空 */
+            background: radial-gradient(circle at 50% 25%, #6b3d28 0%, #3d1f16 42%, #1d0e0a 78%, #100705 100%);
+        }
+
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            touch-action: none;
+        }
+
+        /* 暖金奶油玻璃拟态面板 */
+        .glass-panel {
+            background: rgba(45, 24, 16, 0.58);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(253, 230, 138, 0.35);
+            box-shadow: 0 10px 32px rgba(10, 4, 2, 0.55), inset 0 0 18px rgba(253, 224, 71, 0.1);
+        }
+
+        .glass-btn {
+            background: rgba(255, 248, 235, 0.12);
+            border: 1px solid rgba(253, 230, 138, 0.25);
+            color: #fef3c7;
+            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .glass-btn:hover {
+            background: rgba(253, 230, 138, 0.26);
+            transform: translateY(-1px);
+        }
+
+        .glass-btn:active {
+            transform: scale(0.95);
+        }
+
+        .glass-btn.active {
+            background: linear-gradient(135deg, #d97706 0%, #92400e 100%);
+            border-color: #fef08a;
+            color: #ffffff;
+            box-shadow: 0 4px 16px rgba(217, 119, 6, 0.48);
+        }
+
+        .card-btn-highlight {
+            background: linear-gradient(135deg, #f59e0b 0%, #b45309 100%);
+            border: 1px solid #fef08a;
+            color: #ffffff;
+            box-shadow: 0 4px 16px rgba(245, 158, 11, 0.45);
+            transition: all 0.2s ease;
+        }
+
+        .card-btn-highlight:hover {
+            background: linear-gradient(135deg, #fbbf24 0%, #d97706 100%);
+            transform: translateY(-1px);
+        }
+
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        .editable-field {
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        @keyframes floatTitle {
+
+            0%,
+            100% {
+                transform: translateY(0px);
+            }
+
+            50% {
+                transform: translateY(-3px);
+            }
+        }
+
+        .animate-float {
+            animation: floatTitle 4s ease-in-out infinite;
+        }
+
+        /* =================================================================
+           3D 翻页立体圣诞贺卡样式 (奶油白 & 香槟金烫金)
+           ================================================================= */
+        .card-modal-backdrop {
+            background: rgba(20, 9, 5, 0.78);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            transition: opacity 0.3s ease;
+        }
+
+        .book-scene {
+            perspective: 1600px;
+            width: 100%;
+            max-width: 395px;
+        }
+
+        .book-container {
+            position: relative;
+            width: 100%;
+            min-height: 440px;
+            transform-style: preserve-3d;
+        }
+
+        .card-page {
+            position: absolute;
+            inset: 0;
+            border-radius: 22px;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+
+        /* 内页（奶油羊皮纸质感） */
+        .card-inside {
+            background: linear-gradient(160deg, #fffdf9 0%, #fef3c7 55%, #fde68a 100%);
+            border: 2px solid #f59e0b;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6), inset 0 0 28px rgba(255, 255, 255, 0.9);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            z-index: 1;
+        }
+
+        /* 可翻开的封面 */
+        .card-cover-flipper {
+            position: absolute;
+            inset: 0;
+            transform-origin: left center;
+            transform-style: preserve-3d;
+            transition: transform 0.85s cubic-bezier(0.45, 0.05, 0.25, 1);
+            z-index: 5;
+            cursor: pointer;
+        }
+
+        .card-cover-flipper.is-open {
+            transform: rotateY(-158deg);
+            pointer-events: none;
+        }
+
+        .card-cover-front {
+            background: linear-gradient(145deg, #451a03 0%, #78350f 52%, #5c2d16 100%);
+            border: 2.5px solid #fde68a;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7), inset 0 0 38px rgba(253, 224, 71, 0.22);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 28px 22px;
+            text-align: center;
+        }
+
+        .card-cover-back {
+            background: linear-gradient(145deg, #5c2d16 0%, #78350f 100%);
+            border: 2px solid #fde68a;
+            transform: rotateY(180deg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: rgba(254, 240, 138, 0.35);
+            font-size: 36px;
+        }
+
+        .wax-seal {
+            width: 78px;
+            height: 78px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #ffffff 0%, #fef3c7 60%, #e7d3b3 100%);
+            border: 3px solid #f59e0b;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 24px rgba(253, 230, 138, 0.45);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 32px;
+            margin: 18px auto;
+            transition: transform 0.25s ease;
+        }
+
+        .card-cover-flipper:hover .wax-seal {
+            transform: scale(1.08) rotate(8deg);
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- 3D 渲染画布容器 -->
+    <div id="canvas-container"></div>
+
+    <!-- 顶部标题栏 -->
+    <header class="fixed top-4 left-0 right-0 z-10 flex justify-center px-4 pointer-events-none">
+        <div
+            class="glass-panel rounded-full px-5 sm:px-6 py-2 flex items-center gap-2.5 animate-float pointer-events-auto">
+            <span class="text-xl">🌾</span>
+            <div class="text-center">
+                <h1 class="text-sm sm:text-base font-bold tracking-wider text-amber-50">
+                    圣诞快乐 · 谷粒
+                </h1>
+                <p class="text-[10px] sm:text-xs text-amber-200/90 tracking-widest font-medium">
+                    MERRY CHRISTMAS
+                </p>
+            </div>
+            <span class="text-xl">🐱</span>
+        </div>
+    </header>
+
+    <!-- 顶部交互提示气泡 -->
+    <div id="toast-msg"
+        class="fixed top-20 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-0 transition-opacity duration-300">
+        <div
+            class="glass-panel rounded-full px-4 py-1.5 text-xs sm:text-sm font-bold text-amber-100 flex items-center gap-2 whitespace-nowrap">
+            <span id="toast-icon">✨</span>
+            <span id="toast-text">圣诞快乐！</span>
+        </div>
+    </div>
+
+    <!-- 3D 翻页立体贺卡弹窗 -->
+    <div id="card-modal"
+        class="fixed inset-0 z-40 card-modal-backdrop hidden items-center justify-center p-4 opacity-0">
+        <div class="relative w-full max-w-[400px] flex flex-col items-center">
+            <!-- 关闭按钮 -->
+            <button onclick="closeCardModal()"
+                class="self-end mb-2.5 w-9 h-9 rounded-full bg-amber-100/20 hover:bg-amber-600 text-amber-50 border border-amber-200/40 flex items-center justify-center font-bold transition shadow-lg"
+                title="关闭贺卡">
+                ✕
+            </button>
+
+            <div class="book-scene">
+                <div class="book-container">
+                    <!-- 内页 (底页) -->
+                    <div class="card-page card-inside text-amber-950">
+                        <div>
+                            <div class="flex items-center justify-between mb-2">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-lg">🌾</span>
+                                    <span class="text-xs font-bold tracking-widest text-amber-800 uppercase">Merry
+                                        Christmas</span>
+                                </div>
+                                <button onclick="toggleCover(false)"
+                                    class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-900/10 hover:bg-amber-900/20 text-amber-900 transition">
+                                    📖 合上封面
+                                </button>
+                            </div>
+
+                            <!-- 预览模式 -->
+                            <div id="card-view-mode"
+                                class="space-y-2.5 bg-white/85 rounded-2xl p-3.5 border border-amber-300 shadow-sm mt-2">
+                                <div class="text-sm font-bold text-amber-950">
+                                    亲爱的 <span id="display-recipient"
+                                        class="text-amber-700 underline decoration-amber-400 underline-offset-4">谷粒</span>：
+                                </div>
+                                <p id="display-message"
+                                    class="text-xs sm:text-[13px] leading-relaxed text-stone-700 whitespace-pre-line min-h-[148px]">
+                                    圣诞节快乐！🎄🌾✨
+                                    在这个流淌着琥珀星光与雪花的冬夜，
+                                    愿每一颗金色的麦穗都承载满满好运，
+                                    愿你永远被温柔、暖意与笑声包围～
+                                    新的一年平安喜乐、万事顺遂，
+                                    继续像暖阳一样闪闪发光吧！</p>
+                                <div class="text-right text-sm font-bold text-amber-900 pt-1">
+                                    —— <span id="display-sender">一直支持你的小伙伴</span> 🎀
+                                </div>
+                            </div>
+
+                            <!-- 编辑模式 -->
+                            <div id="card-edit-mode"
+                                class="space-y-2 bg-white/95 rounded-2xl p-3.5 border border-amber-400 mt-2 hidden">
+                                <div>
+                                    <label class="block text-[11px] font-bold text-amber-900 mb-0.5">收件人昵称：</label>
+                                    <input type="text" id="input-recipient" value="谷粒" maxlength="24"
+                                        class="editable-field w-full px-2.5 py-1.5 text-xs rounded-xl border border-amber-300 focus:outline-none focus:border-amber-600 bg-white">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-amber-900 mb-0.5">圣诞祝福语：</label>
+                                    <textarea id="input-message" rows="5" maxlength="200"
+                                        class="editable-field w-full px-2.5 py-1.5 text-xs rounded-xl border border-amber-300 focus:outline-none focus:border-amber-600 bg-white resize-none leading-relaxed">圣诞节快乐！🎄🌾✨
+在这个流淌着琥珀星光与雪花的冬夜，
+愿每一颗金色的麦穗都承载满满好运，
+愿你永远被温柔、暖意与笑声包围～
+新的一年平安喜乐、万事顺遂，
+继续像暖阳一样闪闪发光吧！</textarea>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-amber-900 mb-0.5">你的署名：</label>
+                                    <input type="text" id="input-sender" value="一直支持你的小李" maxlength="20"
+                                        class="editable-field w-full px-2.5 py-1.5 text-xs rounded-xl border border-amber-300 focus:outline-none focus:border-amber-600 bg-white">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 底部功能按钮 -->
+                        <div class="mt-3 flex items-center justify-between gap-2">
+
+                            <button onclick="celebrateFromCard()"
+                                class="card-btn-highlight px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1">
+                                <span>🎆</span> 放飞星光与雪花
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 可翻开封面 -->
+                    <div id="card-cover" class="card-cover-flipper" onclick="toggleCover(true)">
+                        <div class="card-page card-cover-front">
+                            <div class="text-amber-200/90 text-xs font-bold tracking-[0.25em] uppercase mb-2">
+                                Special Christmas Card
+                            </div>
+                            <div
+                                class="w-16 h-[1.5px] bg-gradient-to-r from-transparent via-amber-300 to-transparent mb-4">
+                            </div>
+                            <h2 class="text-2xl font-bold text-amber-50 tracking-wider leading-snug">
+                                圣诞快乐 · 温暖相伴
+                            </h2>
+                            <p class="text-xs text-amber-200/90 tracking-widest mt-1.5">
+                                To 最好的 谷粒
+                            </p>
+
+                            <div class="wax-seal">
+                                🌾
+                            </div>
+
+                            <p class="text-xs text-amber-200/95 font-medium mt-2 animate-pulse">
+                                👆 点击封面翻开专属贺卡
+                            </p>
+                        </div>
+                        <div class="card-page card-cover-back">
+                            ✨
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 底部暖金玻璃拟态控制栏 -->
+    <footer class="fixed bottom-4 left-0 right-0 z-10 flex flex-col items-center gap-2 px-3 pointer-events-none">
+        <!-- 第一行：视角切换 + 圣诞贺卡 -->
+        <div
+            class="glass-panel rounded-full p-1.5 flex items-center gap-1.5 pointer-events-auto max-w-full overflow-x-auto no-scrollbar">
+            <button onclick="setCameraPreset('overview')" id="btn-cam-overview"
+                class="glass-btn active rounded-full px-3 py-1.5 text-xs font-bold whitespace-nowrap">
+                🏔️ 全景
+            </button>
+            <button onclick="setCameraPreset('character')" id="btn-cam-character"
+                class="glass-btn rounded-full px-3 py-1.5 text-xs font-bold whitespace-nowrap">
+                🐱 特写角色
+            </button>
+            <button onclick="setCameraPreset('tree')" id="btn-cam-tree"
+                class="glass-btn rounded-full px-3 py-1.5 text-xs font-bold whitespace-nowrap">
+                🎄 圣诞树
+            </button>
+            <button onclick="openCardModal()"
+                class="card-btn-highlight rounded-full px-3.5 py-1.5 text-xs font-bold whitespace-nowrap flex items-center gap-1">
+                <span>💌</span> 圣诞贺卡
+            </button>
+        </div>
+
+        <!-- 第二行：音乐盒、轻雪/大雪、星光魔法、自动旋转 -->
+        <div
+            class="glass-panel rounded-2xl sm:rounded-full p-1.5 flex flex-wrap justify-center items-center gap-1.5 pointer-events-auto">
+            <button onclick="toggleMusic()" id="btn-music"
+                class="glass-btn rounded-full px-3 py-1.5 text-xs font-bold flex items-center gap-1">
+                <span id="music-icon">🎵</span>
+                <span id="music-text">音乐盒</span>
+            </button>
+            <button onclick="toggleSnowMode()" id="btn-snow"
+                class="glass-btn rounded-full px-3 py-1.5 text-xs font-bold flex items-center gap-1">
+                <span>❄️</span>
+                <span id="snow-text">轻雪</span>
+            </button>
+            <button onclick="triggerStarMagic()"
+                class="glass-btn rounded-full px-3 py-1.5 text-xs font-bold flex items-center gap-1">
+                <span>✨</span>
+                <span>星光魔法</span>
+            </button>
+            <button onclick="toggleAutoRotate()" id="btn-rotate"
+                class="glass-btn active rounded-full px-2.5 py-1.5 text-xs font-bold" title="自动旋转">
+                🔄
+            </button>
+        </div>
+
+        <p class="text-[10px] text-amber-100/80 bg-stone-950/50 px-3 py-0.5 rounded-full backdrop-blur-sm">
+            拖动 360° 旋转 · 滚轮/双指缩放 · 点击谷粒或悬浮贺卡会有惊喜
+        </p>
+    </footer>
+
+    <script>
+        /**
+         * ====================================================================
+         * 谷粒的 3D 暖金圣诞冬日乐园 (Three.js)
+         * ====================================================================
+         */
+        let scene, camera, renderer, controls;
+        let starMesh, treeLights = [], lanternGlows = [];
+        let guliGroup, card3DGroup, snowParticles, snowVelocities = [];
+        let wheatParticles = [], bokehOrbs = [];
+        let magicParticles = [];
+        let clock = new THREE.Clock();
+        let raycaster = new THREE.Raycaster();
+        let mouse = new THREE.Vector2();
+
+        // 交互状态
+        let isAutoRotating = true;
+        let isHeavySnow = false;
+        let isEditingCard = false;
+        let isTransitioningCamera = false;
+        let guliJumpTimer = 0;
+
+        let targetCamPos = new THREE.Vector3(0, 4.1, 10.8);
+        let targetLookAt = new THREE.Vector3(0, 1.65, 0);
+
+        // 初始化场景
+        function initScene() {
+            const container = document.getElementById('canvas-container');
+
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x321910, 0.026);
+
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 120);
+            camera.position.copy(targetCamPos);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.15;
+            container.appendChild(renderer.domElement);
+
+            // OrbitControls
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.maxPolarAngle = Math.PI / 2 - 0.03;
+            controls.minDistance = 2.6;
+            controls.maxDistance = 18.5;
+            controls.target.copy(targetLookAt);
+            controls.autoRotate = isAutoRotating;
+            controls.autoRotateSpeed = 0.4;
+            controls.addEventListener('start', () => {
+                isTransitioningCamera = false;
+            });
+
+            setupLights();
+            buildAmbientSkyAndBokeh();
+            buildOrnateStageAndBalustrade();
+            buildDistantBackdrop();
+            buildChristmasTree();
+            buildGuliCharacter();
+            buildGiftBoxes();
+            buildFloatingWheatAccents();
+            buildFloating3DCard();
+            buildSnowSystem();
+
+            window.addEventListener('resize', onWindowResize);
+            renderer.domElement.addEventListener('pointerdown', onPointerDown);
+        }
+
+        // 暖奢灯光系统（半球光 + 暖金主光 + 琥珀背光 + 树顶与灯笼点光）
+        function setupLights() {
+            scene.add(new THREE.AmbientLight(0xfde68a, 0.42));
+            scene.add(new THREE.HemisphereLight(0xffedd5, 0x3b1f14, 0.72));
+
+            const keyLight = new THREE.DirectionalLight(0xfff1d6, 1.0);
+            keyLight.position.set(6, 12, 8);
+            keyLight.castShadow = true;
+            keyLight.shadow.mapSize.width = 2048;
+            keyLight.shadow.mapSize.height = 2048;
+            const d = 9;
+            keyLight.shadow.camera.left = -d;
+            keyLight.shadow.camera.right = d;
+            keyLight.shadow.camera.top = d;
+            keyLight.shadow.camera.bottom = -d;
+            keyLight.shadow.bias = -0.0005;
+            scene.add(keyLight);
+
+            // 暖琥珀轮廓背光
+            const rimLight = new THREE.PointLight(0xf59e0b, 1.65, 13);
+            rimLight.position.set(0, 3.8, -4.5);
+            scene.add(rimLight);
+
+            // 树顶星暖金光
+            const treeTopLight = new THREE.PointLight(0xfde047, 1.45, 9);
+            treeTopLight.position.set(-1.45, 4.5, -0.4);
+            scene.add(treeTopLight);
+
+            // 角色柔和面光
+            const charLight = new THREE.PointLight(0xffedd5, 0.9, 6);
+            charLight.position.set(1.85, 2.2, 2.4);
+            scene.add(charLight);
+        }
+
+        // 星空星屑 + 飘浮金色散景光斑 (Bokeh Orbs)
+        function buildAmbientSkyAndBokeh() {
+            // 星光粒子
+            const starCount = 380;
+            const sGeo = new THREE.BufferGeometry();
+            const sPos = new Float32Array(starCount * 3);
+            for (let i = 0; i < starCount; i++) {
+                const r = 20 + Math.random() * 24;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.random() * Math.PI * 0.48;
+                sPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+                sPos[i * 3 + 1] = r * Math.cos(phi) + 1.2;
+                sPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+            }
+            sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+            scene.add(new THREE.Points(sGeo, new THREE.PointsMaterial({
+                color: 0xfef3c7,
+                size: 0.22,
+                transparent: true,
+                opacity: 0.85
+            })));
+
+            // 金色柔和散景光球
+            const bCanvas = document.createElement('canvas');
+            bCanvas.width = 64;
+            bCanvas.height = 64;
+            const ctx = bCanvas.getContext('2d');
+            const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+            grad.addColorStop(0, 'rgba(255, 237, 179, 0.85)');
+            grad.addColorStop(0.5, 'rgba(245, 158, 11, 0.28)');
+            grad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 64, 64);
+            const bTex = new THREE.CanvasTexture(bCanvas);
+
+            for (let i = 0; i < 28; i++) {
+                const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+                    map: bTex,
+                    transparent: true,
+                    opacity: 0.4 + Math.random() * 0.45,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                }));
+                const angle = Math.random() * Math.PI * 2;
+                const radius = 6.5 + Math.random() * 7.5;
+                sprite.position.set(Math.cos(angle) * radius, 0.8 + Math.random() * 6.5, Math.sin(angle) * radius);
+                const size = 0.8 + Math.random() * 1.4;
+                sprite.scale.set(size, size, 1);
+                scene.add(sprite);
+                bokehOrbs.push({ sprite, baseY: sprite.position.y, phase: Math.random() * Math.PI * 2, speed: 0.5 + Math.random() * 0.6 });
+            }
+        }
+
+        // 华丽多层奶油大理石雪地圆台 + 古典黄铜栏杆与暖光灯笼
+        function buildOrnateStageAndBalustrade() {
+            const creamMarbleMat = new THREE.MeshStandardMaterial({ color: 0xfbf5ec, roughness: 0.45, metalness: 0.08 });
+            const goldMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, emissive: 0xb45309, emissiveIntensity: 0.55, metalness: 0.88, roughness: 0.22 });
+            const brassMat = new THREE.MeshStandardMaterial({ color: 0xb4864b, metalness: 0.82, roughness: 0.32 });
+
+            // 下层大理石底座
+            const lowerStage = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.6, 0.55, 64), new THREE.MeshStandardMaterial({ color: 0x3b2316, roughness: 0.55 }));
+            lowerStage.position.y = -0.58;
+            lowerStage.receiveShadow = true;
+            scene.add(lowerStage);
+
+            // 主雪白奶油舞台
+            const mainStage = new THREE.Mesh(new THREE.CylinderGeometry(6.6, 6.9, 0.62, 64), creamMarbleMat);
+            mainStage.position.y = -0.31;
+            mainStage.receiveShadow = true;
+            scene.add(mainStage);
+
+            // 双层发光香槟金镶边环
+            const ring1 = new THREE.Mesh(new THREE.TorusGeometry(6.58, 0.065, 14, 80), goldMat);
+            ring1.rotation.x = Math.PI / 2;
+            ring1.position.y = 0.02;
+            scene.add(ring1);
+
+            const ring2 = new THREE.Mesh(new THREE.TorusGeometry(5.55, 0.03, 10, 72), goldMat);
+            ring2.rotation.x = Math.PI / 2;
+            ring2.position.y = 0.015;
+            scene.add(ring2);
+
+            // 古典黄铜灯柱环绕后半圈
+            const postAngles = [-2.65, -2.15, -1.65, -1.48, -0.98, -0.48];
+            const r = 6.25;
+            postAngles.forEach((a, idx) => {
+                const x = Math.cos(a) * r;
+                const z = Math.sin(a) * r;
+                const pillar = new THREE.Group();
+                pillar.position.set(x, 0, z);
+
+                const base = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.28, 12), brassMat);
+                base.position.y = 0.14;
+                pillar.add(base);
+
+                const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.09, 1.55, 12), brassMat);
+                shaft.position.y = 0.98;
+                pillar.add(shaft);
+
+                const cap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.16, 8), brassMat);
+                cap.position.y = 2.08;
+                pillar.add(cap);
+
+                const lanternMat = new THREE.MeshStandardMaterial({
+                    color: 0xffedd5,
+                    emissive: 0xf59e0b,
+                    emissiveIntensity: 1.5,
+                    roughness: 0.2
+                });
+                const lantern = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 1), lanternMat);
+                lantern.position.y = 1.88;
+                pillar.add(lantern);
+                lanternGlows.push({ mat: lanternMat, phase: idx * 1.1 });
+
+                // 给其中几个灯笼加微弱点光
+                if (idx % 2 === 0) {
+                    const pLight = new THREE.PointLight(0xfbbf24, 0.7, 5);
+                    pLight.position.set(0, 1.88, 0);
+                    pillar.add(pLight);
+                }
+
+                scene.add(pillar);
+            });
+        }
+
+        // 温暖远景剪影：宫殿拱门/木屋暖光窗 + 远方积雪松树
+        function buildDistantBackdrop() {
+            const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x2b1710, roughness: 0.85 });
+            const windowGlowMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xf59e0b, emissiveIntensity: 1.25 });
+
+            // 后方中央偏远处的温暖拱门廊
+            const archGroup = new THREE.Group();
+            archGroup.position.set(0, 0, -9.8);
+            const archWall = new THREE.Mesh(new THREE.BoxGeometry(9.2, 4.8, 1.2), darkWoodMat);
+            archWall.position.y = 2.4;
+            archGroup.add(archWall);
+
+            // 三扇发光琥珀色木屋窗
+            [-2.8, 0, 2.8].forEach(wx => {
+                const win = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.1, 1.28), windowGlowMat);
+                win.position.set(wx, 2.15, 0);
+                archGroup.add(win);
+            });
+            scene.add(archGroup);
+
+            // 远景覆雪松树群
+            const pineMat = new THREE.MeshStandardMaterial({ color: 0x1e3528, roughness: 0.8 });
+            const snowTipMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.65 });
+            [
+                { x: -7.5, z: -7.2, s: 1.3 },
+                { x: -5.8, z: -8.8, s: 1.05 },
+                { x: 5.8, z: -8.6, s: 1.15 },
+                { x: 7.8, z: -6.9, s: 1.35 }
+            ].forEach(p => {
+                const g = new THREE.Group();
+                g.position.set(p.x, 0, p.z);
+                g.scale.setScalar(p.s);
+                const c1 = new THREE.Mesh(new THREE.ConeGeometry(1.4, 2.8, 12), pineMat);
+                c1.position.y = 1.6;
+                const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.0, 2.2, 12), pineMat);
+                c2.position.y = 3.0;
+                const tip = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.75, 12), snowTipMat);
+                tip.position.y = 3.8;
+                g.add(c1, c2, tip);
+                scene.add(g);
+            });
+        }
+
+        // 经典翠绿（森林松绿）多层立体圣诞树
+        function buildChristmasTree() {
+            const treeGroup = new THREE.Group();
+            treeGroup.position.set(-1.45, 0, -0.4);
+
+            const trunk = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.28, 0.38, 0.95, 20),
+                new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 })
+            );
+            trunk.position.y = 0.475;
+            trunk.castShadow = true;
+            treeGroup.add(trunk);
+
+            const layers = [
+                { r: 1.68, h: 1.52, y: 1.4, c: 0x166534 },
+                { r: 1.35, h: 1.42, y: 2.28, c: 0x15803d },
+                { r: 1.0, h: 1.25, y: 3.05, c: 0x166534 },
+                { r: 0.66, h: 1.05, y: 3.74, c: 0x1b7a3d }
+            ];
+            layers.forEach(l => {
+                const cone = new THREE.Mesh(
+                    new THREE.ConeGeometry(l.r, l.h, 32),
+                    new THREE.MeshStandardMaterial({ color: l.c, roughness: 0.66 })
+                );
+                cone.position.y = l.y;
+                cone.castShadow = true;
+                cone.receiveShadow = true;
+                treeGroup.add(cone);
+
+                // 轻柔暖白积雪边
+                const snowRim = new THREE.Mesh(
+                    new THREE.TorusGeometry(l.r * 0.93, 0.044, 10, 36),
+                    new THREE.MeshStandardMaterial({ color: 0xfff8ed, roughness: 0.5 })
+                );
+                snowRim.rotation.x = Math.PI / 2;
+                snowRim.position.y = l.y - l.h * 0.45;
+                treeGroup.add(snowRim);
+            });
+
+            // 螺旋暖金灯串
+            const pts = [];
+            for (let i = 0; i <= 90; i++) {
+                const t = i / 90;
+                const y = 0.85 + t * 3.2;
+                const r = 1.62 * (1 - t * 0.82);
+                const angle = t * Math.PI * 2 * 3.8;
+                pts.push(new THREE.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r));
+            }
+            const garland = new THREE.Mesh(
+                new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 90, 0.026, 8, false),
+                new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 1.0 })
+            );
+            treeGroup.add(garland);
+
+            // 暖金、香槟白、宝石红、珍珠装饰球
+            const palette = [
+                { color: 0xfacc15, emissive: 0x92400e }, // 暖金
+                { color: 0xfffbeb, emissive: 0xb45309 }, // 香槟白
+                { color: 0xdc2626, emissive: 0x7f1d1d }, // 宝石红
+                { color: 0xfde68a, emissive: 0x78350f }  // 珍珠金
+            ];
+            for (let i = 0; i < 44; i++) {
+                const t = i / 44;
+                const y = 0.82 + t * 3.16;
+                const maxR = 1.56 * (1 - t * 0.78);
+                const angle = i * 2.39996;
+                const style = palette[i % palette.length];
+                const ball = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.09, 16, 16),
+                    new THREE.MeshStandardMaterial({
+                        color: style.color,
+                        emissive: style.emissive,
+                        emissiveIntensity: 0.75,
+                        roughness: 0.2,
+                        metalness: 0.72
+                    })
+                );
+                ball.position.set(Math.cos(angle) * maxR, y, Math.sin(angle) * maxR);
+                treeGroup.add(ball);
+                treeLights.push({ mesh: ball, phase: i * 0.58 });
+            }
+
+            // 树顶旋转金色五角星
+            const starShape = new THREE.Shape();
+            for (let i = 0; i < 10; i++) {
+                const r = i % 2 === 0 ? 0.38 : 0.17;
+                const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+                const x = Math.cos(a) * r;
+                const y = Math.sin(a) * r;
+                if (i === 0) starShape.moveTo(x, y);
+                else starShape.lineTo(x, y);
+            }
+            starShape.closePath();
+            const starGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.08, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02 });
+            starGeo.center();
+            starMesh = new THREE.Mesh(
+                starGeo,
+                new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 1.25, metalness: 0.88, roughness: 0.15 })
+            );
+            starMesh.position.set(0, 4.48, 0);
+            treeGroup.add(starMesh);
+
+            scene.add(treeGroup);
+        }
+
+        // 创建「谷粒」暖琥珀眼眸 + 泪痣 + 甜美腮红脸部 Canvas 贴图
+        function createGuliFaceTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512;
+            c.height = 512;
+            const ctx = c.getContext('2d');
+
+            // 柔嫩暖白肤色
+            ctx.fillStyle = '#fff5f0';
+            ctx.fillRect(0, 0, 512, 512);
+
+            // 暖粉腮红
+            const drawBlush = (cx, cy) => {
+                const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, 52);
+                g.addColorStop(0, 'rgba(251, 146, 155, 0.58)');
+                g.addColorStop(1, 'rgba(251, 146, 155, 0)');
+                ctx.fillStyle = g;
+                ctx.beginPath();
+                ctx.arc(cx, cy, 52, 0, Math.PI * 2);
+                ctx.fill();
+            };
+            drawBlush(128, 325);
+            drawBlush(384, 325);
+
+            // 温暖琥珀棕闪耀大眼
+            const drawEye = (cx, cy) => {
+                ctx.save();
+                // 瞳孔深栗棕渐变到暖琥珀金
+                const eg = ctx.createLinearGradient(cx, cy - 42, cx, cy + 36);
+                eg.addColorStop(0, '#451a03');
+                eg.addColorStop(0.55, '#b45309');
+                eg.addColorStop(1, '#fbbf24');
+                ctx.fillStyle = eg;
+                ctx.beginPath();
+                ctx.ellipse(cx, cy, 44, 40, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 深棕睫毛上缘
+                ctx.strokeStyle = '#3b1e10';
+                ctx.lineWidth = 10;
+                ctx.beginPath();
+                ctx.arc(cx, cy + 4, 45, Math.PI * 1.12, Math.PI * 1.88);
+                ctx.stroke();
+
+                // 心形/星芒亮斑高光
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(cx - 14, cy - 12, 12, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(cx + 16, cy + 12, 6, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            };
+            drawEye(172, 266);
+            drawEye(340, 266);
+
+            // 精致小泪痣（右眼下方）
+            ctx.fillStyle = '#5c3a21';
+            ctx.beginPath();
+            ctx.arc(376, 314, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 甜美微笑小嘴
+            ctx.strokeStyle = '#b4655c';
+            ctx.lineWidth = 6;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.arc(256, 355, 22, 0.18 * Math.PI, 0.82 * Math.PI);
+            ctx.stroke();
+
+            return new THREE.CanvasTexture(c);
+        }
+
+        // 精细还原 Q 版 3D「谷粒」(栗棕长卷发、白蕾丝猫耳、白缎带蝴蝶结、奶油白荷叶边露肩裙与珍珠链)
+        function buildGuliCharacter() {
+            guliGroup = new THREE.Group();
+            guliGroup.position.set(1.55, 0, 0.45);
+            guliGroup.rotation.y = -0.32;
+
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xfff5f0, roughness: 0.5 });
+            const hairMat = new THREE.MeshStandardMaterial({ color: 0x8b5a3c, roughness: 0.42, metalness: 0.08 });
+            const highlightMat = new THREE.MeshStandardMaterial({ color: 0xb07d56, roughness: 0.35 });
+            const creamDressMat = new THREE.MeshStandardMaterial({ color: 0xfbf7f0, roughness: 0.45 });
+            const whiteLaceMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
+            const pearlMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.35, roughness: 0.18 });
+            const shoeMat = new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: 0.5 });
+
+            // 脚部小皮鞋
+            const shoeGeo = new THREE.SphereGeometry(0.11, 14, 14);
+            const shoeL = new THREE.Mesh(shoeGeo, shoeMat);
+            shoeL.scale.set(1, 0.65, 1.3);
+            shoeL.position.set(-0.15, 0.07, 0.04);
+            const shoeR = shoeL.clone();
+            shoeR.position.x = 0.15;
+            guliGroup.add(shoeL, shoeR);
+
+            // 奶油白荷叶边露肩连衣裙
+            const skirt = new THREE.Mesh(new THREE.ConeGeometry(0.56, 0.96, 32), creamDressMat);
+            skirt.position.y = 0.56;
+            skirt.castShadow = true;
+            guliGroup.add(skirt);
+
+            // 白色蕾丝裙摆荷叶边
+            const laceHem = new THREE.Mesh(new THREE.TorusGeometry(0.53, 0.055, 12, 36), whiteLaceMat);
+            laceHem.rotation.x = Math.PI / 2;
+            laceHem.position.y = 0.12;
+            guliGroup.add(laceHem);
+
+            // 露肩上身与蓬松蕾丝领边
+            const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.42, 24), creamDressMat);
+            torso.position.y = 1.02;
+            guliGroup.add(torso);
+
+            const ruffleCollar = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.058, 12, 28), whiteLaceMat);
+            ruffleCollar.rotation.x = Math.PI / 2;
+            ruffleCollar.position.y = 1.18;
+            guliGroup.add(ruffleCollar);
+
+            // 珍珠银链项链细节
+            for (let i = -3; i <= 3; i++) {
+                const p = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 10), pearlMat);
+                p.position.set(i * 0.052, 1.24 - Math.abs(i) * 0.015, 0.23 - Math.abs(i) * 0.016);
+                guliGroup.add(p);
+            }
+
+            // 手臂
+            const armGeo = new THREE.CylinderGeometry(0.068, 0.06, 0.44, 14);
+            const armL = new THREE.Mesh(armGeo, skinMat);
+            armL.position.set(-0.34, 1.02, 0.06);
+            armL.rotation.z = 0.52;
+            const armR = armL.clone();
+            armR.position.x = 0.34;
+            armR.rotation.z = -0.52;
+            guliGroup.add(armL, armR);
+
+            // 头部（球体）
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.54, 36, 36), skinMat);
+            head.scale.set(1.06, 0.96, 0.98);
+            head.position.y = 1.72;
+            head.castShadow = true;
+            guliGroup.add(head);
+
+            // 正面表情贴片
+            const faceMat = new THREE.MeshBasicMaterial({ map: createGuliFaceTexture(), transparent: true });
+            const facePlane = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.78), faceMat);
+            facePlane.position.set(0, 1.68, 0.505);
+            guliGroup.add(facePlane);
+
+            // 暖栗棕长卷发主体
+            const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.58, 32, 32, 0, Math.PI * 2, 0, Math.PI * 0.62), hairMat);
+            hairCap.position.y = 1.77;
+            guliGroup.add(hairCap);
+
+            const longHairBack = new THREE.Mesh(new THREE.BoxGeometry(1.12, 1.28, 0.46), hairMat);
+            longHairBack.position.set(0, 1.2, -0.32);
+            longHairBack.castShadow = true;
+            guliGroup.add(longHairBack);
+
+            // 柔和齐刘海 + 焦糖色高光发丝
+            const bangs = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.32, 0.3), hairMat);
+            bangs.position.set(0, 2.01, 0.43);
+            guliGroup.add(bangs);
+
+            const hlArc = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.025, 8, 24, Math.PI * 0.7), highlightMat);
+            hlArc.position.set(0, 1.98, 0.42);
+            hlArc.rotation.x = -0.3;
+            guliGroup.add(hlArc);
+
+            // 标志性栗棕猫耳（内衬纯白毛绒 + 白色蕾丝边）
+            const earOuterGeo = new THREE.ConeGeometry(0.24, 0.46, 16);
+            const earInnerGeo = new THREE.ConeGeometry(0.15, 0.32, 14);
+            [-1, 1].forEach(side => {
+                const earGroup = new THREE.Group();
+                earGroup.position.set(side * 0.42, 2.18, 0.05);
+                earGroup.rotation.z = side * -0.45;
+                earGroup.rotation.x = 0.12;
+
+                const outer = new THREE.Mesh(earOuterGeo, hairMat);
+                const inner = new THREE.Mesh(earInnerGeo, whiteLaceMat);
+                inner.position.set(0, -0.02, 0.08);
+                inner.scale.set(0.85, 0.85, 0.4);
+                earGroup.add(outer, inner);
+                guliGroup.add(earGroup);
+            });
+
+            // 左侧肩旁精致白色蕾丝蝴蝶结
+            const bowGroup = new THREE.Group();
+            bowGroup.position.set(-0.46, 1.38, 0.28);
+            bowGroup.rotation.set(0.1, 0.35, 0.2);
+            const bowC = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 12), whiteLaceMat);
+            const bowL = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 14), whiteLaceMat);
+            bowL.scale.set(1.25, 0.75, 0.45);
+            bowL.position.x = -0.14;
+            const bowR = bowL.clone();
+            bowR.position.x = 0.14;
+            const ribL = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.32, 0.025), whiteLaceMat);
+            ribL.position.set(-0.06, -0.18, -0.02);
+            ribL.rotation.z = -0.22;
+            const ribR = ribL.clone();
+            ribR.position.x = 0.06;
+            ribR.rotation.z = 0.22;
+            bowGroup.add(bowC, bowL, bowR, ribL, ribR);
+            guliGroup.add(bowGroup);
+
+            scene.add(guliGroup);
+        }
+
+        // 奶油白、栗子棕与香槟金礼盒
+        function buildGiftBoxes() {
+            const gifts = [
+                { w: 0.64, h: 0.48, d: 0.64, c: 0xfbf5ec, r: 0xd97706, x: -0.25, z: 1.15, ry: 0.28 },
+                { w: 0.52, h: 0.58, d: 0.52, c: 0x78350f, r: 0xfde68a, x: -2.4, z: 0.96, ry: -0.35 },
+                { w: 0.48, h: 0.38, d: 0.48, c: 0xfde68a, r: 0xffffff, x: 0.65, z: 1.28, ry: 0.2 },
+                { w: 0.52, h: 0.42, d: 0.52, c: 0xf5e6d3, r: 0x92400e, x: 2.75, z: 0.95, ry: -0.24 }
+            ];
+            gifts.forEach(g => {
+                const group = new THREE.Group();
+                group.position.set(g.x, g.h / 2, g.z);
+                group.rotation.y = g.ry;
+
+                const box = new THREE.Mesh(
+                    new THREE.BoxGeometry(g.w, g.h, g.d),
+                    new THREE.MeshStandardMaterial({ color: g.c, roughness: 0.35, metalness: 0.08 })
+                );
+                box.castShadow = true;
+                box.receiveShadow = true;
+                group.add(box);
+
+                const ribMat = new THREE.MeshStandardMaterial({ color: g.r, roughness: 0.25, metalness: 0.45 });
+                group.add(new THREE.Mesh(new THREE.BoxGeometry(g.w + 0.02, g.h + 0.02, g.w * 0.18), ribMat));
+                group.add(new THREE.Mesh(new THREE.BoxGeometry(g.d * 0.18, g.h + 0.02, g.d + 0.02), ribMat));
+                scene.add(group);
+            });
+        }
+
+        // 漂浮的金色「谷粒 / 麦穗」装饰粒子
+        function buildFloatingWheatAccents() {
+            const wheatMat = new THREE.MeshStandardMaterial({
+                color: 0xfde047,
+                emissive: 0xd97706,
+                emissiveIntensity: 0.75,
+                metalness: 0.7,
+                roughness: 0.25
+            });
+            for (let i = 0; i < 14; i++) {
+                const grainGroup = new THREE.Group();
+                // 用 3 颗小橄榄形金色谷粒组成迷你麦穗
+                for (let j = 0; j < 3; j++) {
+                    const g = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 10), wheatMat);
+                    g.scale.set(0.65, 1.5, 0.65);
+                    g.position.set((j % 2 === 0 ? -0.05 : 0.05), j * 0.11, 0);
+                    g.rotation.z = j % 2 === 0 ? 0.35 : -0.35;
+                    grainGroup.add(g);
+                }
+                const a = (i / 14) * Math.PI * 2;
+                const r = 3.2 + (i % 3) * 1.15;
+                grainGroup.position.set(Math.cos(a) * r, 1.1 + (i % 4) * 0.7, Math.sin(a) * r);
+                scene.add(grainGroup);
+                wheatParticles.push({ mesh: grainGroup, baseY: grainGroup.position.y, phase: i * 0.8 });
+            }
+        }
+
+        // 悬浮 3D 奶油烫金圣诞贺卡信封
+        function buildFloating3DCard() {
+            card3DGroup = new THREE.Group();
+            card3DGroup.position.set(0.18, 0.96, 2.38);
+            card3DGroup.rotation.set(-0.2, 0.05, 0.03);
+
+            const body = new THREE.Mesh(
+                new THREE.BoxGeometry(0.92, 0.64, 0.06),
+                new THREE.MeshStandardMaterial({ color: 0xfffbf0, emissive: 0xfde68a, emissiveIntensity: 0.3, roughness: 0.22 })
+            );
+            body.castShadow = true;
+            card3DGroup.add(body);
+
+            const goldBorder = new THREE.Mesh(
+                new THREE.BoxGeometry(0.98, 0.70, 0.04),
+                new THREE.MeshStandardMaterial({ color: 0xfde68a, emissive: 0xd97706, emissiveIntensity: 0.55, metalness: 0.82 })
+            );
+            card3DGroup.add(goldBorder);
+
+            // 白色丝绸蝴蝶结封章
+            const bowMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfef3c7, emissiveIntensity: 0.35 });
+            const bowC = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 12), bowMat);
+            bowC.position.set(0, 0, 0.055);
+            const bowL = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 12), bowMat);
+            bowL.scale.set(1.25, 0.75, 0.4);
+            bowL.position.set(-0.12, 0, 0.05);
+            const bowR = bowL.clone();
+            bowR.position.x = 0.12;
+            card3DGroup.add(bowC, bowL, bowR);
+
+            scene.add(card3DGroup);
+        }
+
+        // 柔和雪花飘落系统
+        function buildSnowSystem() {
+            const count = 900;
+            const geo = new THREE.BufferGeometry();
+            const pos = new Float32Array(count * 3);
+            snowVelocities = [];
+
+            for (let i = 0; i < count; i++) {
+                pos[i * 3] = (Math.random() - 0.5) * 20;
+                pos[i * 3 + 1] = Math.random() * 14;
+                pos[i * 3 + 2] = (Math.random() - 0.5) * 20;
+                snowVelocities.push({
+                    y: 0.5 + Math.random() * 0.8,
+                    phase: Math.random() * Math.PI * 2
+                });
+            }
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+
+            const c = document.createElement('canvas');
+            c.width = 32;
+            c.height = 32;
+            const ctx = c.getContext('2d');
+            const grad = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+            grad.addColorStop(0, 'rgba(255,250,240,1)');
+            grad.addColorStop(1, 'rgba(255,250,240,0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 32, 32);
+
+            const mat = new THREE.PointsMaterial({
+                size: 0.17,
+                map: new THREE.CanvasTexture(c),
+                transparent: true,
+                opacity: 0.9,
+                depthWrite: false
+            });
+            snowParticles = new THREE.Points(geo, mat);
+            scene.add(snowParticles);
+        }
+
+        // 迸发金色星光与麦穗魔法粒子
+        function triggerStarMagic(customMsg, originVec) {
+            showToast('✨', customMsg || '暖金星光魔法绽放！圣诞快乐！');
+            playMagicChime();
+
+            const palette = [0xfef08a, 0xf59e0b, 0xfde68a, 0xfb7185, 0xffffff];
+            const center = originVec || new THREE.Vector3(1.55, 2.0, 0.45);
+            for (let i = 0; i < 65; i++) {
+                const mesh = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(0.08 + Math.random() * 0.05, 0),
+                    new THREE.MeshBasicMaterial({ color: palette[i % palette.length], transparent: true, opacity: 1 })
+                );
+                mesh.position.copy(center);
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.random() * Math.PI;
+                const speed = 2.0 + Math.random() * 3.5;
+                scene.add(mesh);
+                magicParticles.push({
+                    mesh,
+                    vx: Math.sin(phi) * Math.cos(theta) * speed,
+                    vy: Math.cos(phi) * speed + 1.4,
+                    vz: Math.sin(phi) * Math.sin(theta) * speed,
+                    life: 1.0
+                });
+            }
+        }
+
+        // 3D 翻页贺卡控制
+        function openCardModal() {
+            const modal = document.getElementById('card-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            requestAnimationFrame(() => { modal.style.opacity = '1'; });
+            playMagicChime();
+        }
+
+        function closeCardModal() {
+            const modal = document.getElementById('card-modal');
+            modal.style.opacity = '0';
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                if (isEditingCard) toggleEditCard();
+            }, 280);
+        }
+
+        function toggleCover(open) {
+            const cover = document.getElementById('card-cover');
+            if (open) {
+                cover.classList.add('is-open');
+                playMagicChime();
+            } else {
+                cover.classList.remove('is-open');
+            }
+        }
+
+        function toggleEditCard() {
+            const view = document.getElementById('card-view-mode');
+            const edit = document.getElementById('card-edit-mode');
+            const btn = document.getElementById('btn-edit-card');
+            if (!isEditingCard) {
+                isEditingCard = true;
+                view.classList.add('hidden');
+                edit.classList.remove('hidden');
+                btn.textContent = '✅ 保存预览';
+            } else {
+                document.getElementById('display-recipient').textContent = document.getElementById('input-recipient').value.trim() || '谷粒';
+                document.getElementById('display-message').textContent = document.getElementById('input-message').value.trim() || '圣诞快乐，愿你温暖常伴！';
+                document.getElementById('display-sender').textContent = document.getElementById('input-sender').value.trim() || '一直支持你的小伙伴';
+                isEditingCard = false;
+                edit.classList.add('hidden');
+                view.classList.remove('hidden');
+                btn.textContent = '✏️ 编辑祝福';
+                showToast('💌', '已保存你的专属祝福！');
+            }
+        }
+
+        function celebrateFromCard() {
+            closeCardModal();
+            setTimeout(() => triggerStarMagic('🎆 专属圣诞祝福已化作金色星光绽放！'), 280);
+        }
+
+        // 视角预设切换
+        function setCameraPreset(preset) {
+            ['overview', 'character', 'tree'].forEach(id => {
+                document.getElementById(`btn-cam-${id}`).classList.remove('active');
+            });
+            document.getElementById(`btn-cam-${preset}`).classList.add('active');
+            isTransitioningCamera = true;
+            if (preset === 'overview') {
+                targetCamPos.set(0, 4.1, 10.8);
+                targetLookAt.set(0, 1.65, 0);
+            } else if (preset === 'character') {
+                targetCamPos.set(2.65, 2.05, 4.2);
+                targetLookAt.set(1.55, 1.42, 0.45);
+            } else if (preset === 'tree') {
+                targetCamPos.set(-1.45, 2.8, 5.5);
+                targetLookAt.set(-1.45, 2.1, -0.4);
+            }
+        }
+
+        function toggleSnowMode() {
+            isHeavySnow = !isHeavySnow;
+            const btn = document.getElementById('btn-snow');
+            const text = document.getElementById('snow-text');
+            if (isHeavySnow) {
+                btn.classList.add('active');
+                text.textContent = '浪漫大雪';
+                snowParticles.material.size = 0.27;
+                showToast('🌨️', '已切换为浪漫大雪模式');
+            } else {
+                btn.classList.remove('active');
+                text.textContent = '轻雪';
+                snowParticles.material.size = 0.17;
+                showToast('❄️', '已切换为温柔轻雪模式');
+            }
+        }
+
+        function toggleAutoRotate() {
+            isAutoRotating = !isAutoRotating;
+            controls.autoRotate = isAutoRotating;
+            document.getElementById('btn-rotate').classList.toggle('active', isAutoRotating);
+        }
+
+        // 点击角色或悬浮贺卡触发互动
+        function onPointerDown(event) {
+            const modal = document.getElementById('card-modal');
+            if (!modal.classList.contains('hidden')) return;
+
+            const rect = renderer.domElement.getBoundingClientRect();
+            mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+            mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+
+            if (card3DGroup && raycaster.intersectObjects(card3DGroup.children, true).length > 0) {
+                openCardModal();
+                return;
+            }
+            if (guliGroup && raycaster.intersectObjects(guliGroup.children, true).length > 0) {
+                guliJumpTimer = 0.72;
+                triggerStarMagic('🐱 谷粒：圣诞快乐呀，要一直开心哦～', new THREE.Vector3(1.55, 2.1, 0.45));
+            }
+        }
+
+        let toastTimer;
+        function showToast(icon, text) {
+            const el = document.getElementById('toast-msg');
+            document.getElementById('toast-icon').textContent = icon;
+            document.getElementById('toast-text').textContent = text;
+            el.style.opacity = '1';
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 2400);
+        }
+
+        // Web Audio API 八音盒《Jingle Bells》
+        let audioCtx = null, isMusicPlaying = false, musicTimer = null, noteIdx = 0;
+        const melody = [
+            { f: 659.25, d: 0.28 }, { f: 659.25, d: 0.28 }, { f: 659.25, d: 0.56 },
+            { f: 659.25, d: 0.28 }, { f: 659.25, d: 0.28 }, { f: 659.25, d: 0.56 },
+            { f: 659.25, d: 0.28 }, { f: 783.99, d: 0.28 }, { f: 523.25, d: 0.42 }, { f: 587.33, d: 0.14 }, { f: 659.25, d: 0.85 },
+            { f: 698.46, d: 0.28 }, { f: 698.46, d: 0.28 }, { f: 698.46, d: 0.42 }, { f: 698.46, d: 0.14 },
+            { f: 698.46, d: 0.28 }, { f: 659.25, d: 0.28 }, { f: 659.25, d: 0.28 }, { f: 659.25, d: 0.28 },
+            { f: 659.25, d: 0.28 }, { f: 587.33, d: 0.28 }, { f: 587.33, d: 0.28 }, { f: 659.25, d: 0.28 }, { f: 587.33, d: 0.56 }, { f: 783.99, d: 0.56 }
+        ];
+        function initAudio() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+        function playNote(freq, dur) {
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.exponentialRampToValueAtTime(0.12, now + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + dur * 1.4);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + dur * 1.45);
+        }
+        function playMagicChime() {
+            initAudio();
+            [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => setTimeout(() => playNote(f, 0.55), i * 70));
+        }
+        function toggleMusic() {
+            initAudio();
+            const btn = document.getElementById('btn-music');
+            if (!isMusicPlaying) {
+                isMusicPlaying = true;
+                btn.classList.add('active');
+                document.getElementById('music-icon').textContent = '🎶';
+                document.getElementById('music-text').textContent = '演奏中';
+                showToast('🎶', '八音盒正在演奏《Jingle Bells》');
+                const step = () => {
+                    if (!isMusicPlaying) return;
+                    const n = melody[noteIdx];
+                    playNote(n.f, n.d);
+                    noteIdx = (noteIdx + 1) % melody.length;
+                    musicTimer = setTimeout(step, n.d * 1000);
+                };
+                step();
+            } else {
+                isMusicPlaying = false;
+                btn.classList.remove('active');
+                document.getElementById('music-icon').textContent = '🎵';
+                document.getElementById('music-text').textContent = '音乐盒';
+                clearTimeout(musicTimer);
+            }
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // 主渲染循环
+        function animate() {
+            requestAnimationFrame(animate);
+            const delta = clock.getDelta();
+            const elapsed = clock.getElapsedTime();
+
+            if (starMesh) {
+                starMesh.rotation.y = elapsed * 1.1;
+                const s = 1 + Math.sin(elapsed * 3.8) * 0.06;
+                starMesh.scale.set(s, s, s);
+            }
+            treeLights.forEach(l => {
+                l.mesh.material.emissiveIntensity = 0.45 + 0.65 * Math.sin(elapsed * 3.2 + l.phase);
+            });
+            lanternGlows.forEach(l => {
+                l.mat.emissiveIntensity = 1.25 + 0.4 * Math.sin(elapsed * 2.5 + l.phase);
+            });
+            bokehOrbs.forEach(b => {
+                b.sprite.position.y = b.baseY + Math.sin(elapsed * b.speed + b.phase) * 0.35;
+            });
+            wheatParticles.forEach(w => {
+                w.mesh.position.y = w.baseY + Math.sin(elapsed * 1.6 + w.phase) * 0.16;
+                w.mesh.rotation.y = elapsed * 0.45 + w.phase;
+            });
+            if (guliGroup) {
+                if (guliJumpTimer > 0) {
+                    guliJumpTimer -= delta;
+                    guliGroup.position.y = Math.abs(Math.sin(guliJumpTimer * Math.PI * 2.8)) * 0.46;
+                    guliGroup.rotation.y = -0.32 + Math.sin(guliJumpTimer * Math.PI * 2) * 0.35;
+                } else {
+                    guliGroup.position.y = 0;
+                    guliGroup.rotation.z = Math.sin(elapsed * 2.0) * 0.025;
+                }
+            }
+            if (card3DGroup) {
+                card3DGroup.position.y = 0.96 + Math.sin(elapsed * 2.1) * 0.08;
+                card3DGroup.rotation.y = 0.05 + Math.sin(elapsed * 1.3) * 0.25;
+            }
+            if (snowParticles) {
+                const pos = snowParticles.geometry.attributes.position.array;
+                const mult = isHeavySnow ? 2.4 : 1.0;
+                const wind = isHeavySnow ? 1.25 : 0.15;
+                for (let i = 0; i < snowVelocities.length; i++) {
+                    const v = snowVelocities[i];
+                    pos[i * 3 + 1] -= v.y * delta * mult;
+                    pos[i * 3] += (Math.sin(elapsed + v.phase) * 0.25 + wind) * delta;
+                    if (pos[i * 3 + 1] < 0) {
+                        pos[i * 3 + 1] = 13.5;
+                        pos[i * 3] = (Math.random() - 0.5) * 20;
+                        pos[i * 3 + 2] = (Math.random() - 0.5) * 20;
+                    }
+                }
+                snowParticles.geometry.attributes.position.needsUpdate = true;
+            }
+            for (let i = magicParticles.length - 1; i >= 0; i--) {
+                const p = magicParticles[i];
+                p.life -= delta * 0.85;
+                if (p.life <= 0) {
+                    scene.remove(p.mesh);
+                    p.mesh.geometry.dispose();
+                    p.mesh.material.dispose();
+                    magicParticles.splice(i, 1);
+                } else {
+                    p.vy -= 3.2 * delta;
+                    p.mesh.position.x += p.vx * delta;
+                    p.mesh.position.y += p.vy * delta;
+                    p.mesh.position.z += p.vz * delta;
+                    p.mesh.rotation.x += 4 * delta;
+                    p.mesh.rotation.y += 4 * delta;
+                    p.mesh.material.opacity = p.life;
+                    p.mesh.scale.setScalar(p.life);
+                }
+            }
+            if (isTransitioningCamera) {
+                camera.position.lerp(targetCamPos, 0.06);
+                controls.target.lerp(targetLookAt, 0.06);
+                if (camera.position.distanceTo(targetCamPos) < 0.05) isTransitioningCamera = false;
+            }
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function () {
+            initScene();
+            animate();
+        };
+    </script>
+</body>
+
+</html>
